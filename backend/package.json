@@ -6,7 +6,7 @@
   "type": "module",
   "packageManager": "pnpm@12.11.2",
   "scripts": {
-    "start": "node server.js",
+    "start": "node --import ./instrument.js server.js",
     "dev": "prisma generate && node --watch server.js",
     "build": "prisma generate",
     "db:migrate": "prisma migrate deploy",
@@ -17,6 +17,7 @@
   },
   "dependencies": {
     "@prisma/client": "^5.14.0",
+    "@sentry/node": "11.12.0",
     "bcrypt": "^6.0.0",
     "cloudinary": "^2.10.0",
     "cookie-parser": "^1.4.7",

@@ -1,3 +1,4 @@
+import { withSentryConfig } from '@sentry/nextjs/config';
 import { BACKEND_URL } from './src/lib/backendUrl.js';
 
 /** @type {import('next').NextConfig} */
@@ -19,4 +20,12 @@ const nextConfig = {
     }
 };
 
-export default nextConfig;
+// Sentry: sube los source maps en el build si existe SENTRY_AUTH_TOKEN (Vercel).
+// Sin el token el build sigue igual, solo que sin source maps.
+export default withSentryConfig(nextConfig, {
+    org: 'lecco',
+    project: 'lecco-frontend',
+    authToken: process.env.SENTRY_AUTH_TOKEN,
+    widenClientFileUpload: true,
+    silent: !process.env.CI
+});

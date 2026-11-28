@@ -2,6 +2,7 @@ import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
+import * as Sentry from '@sentry/node';
 
 import productosRoutes from './routes/productos.js';
 import usuariosRoutes from './routes/usuarios.js';
@@ -65,6 +66,9 @@ app.use('/api/campanas', campanasRoutes);
 app.get('/api/health', (req, res) => {
   res.json({ status: 'ok', message: 'Lecco API funcionando' });
 });
+
+// Envía a Sentry los errores no manejados (5xx) antes del manejador propio
+Sentry.setupExpressErrorHandler(app);
 
 // Middleware global de errores
 app.use((err, req, res, next) => {
