@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { ProductoModal, ConfirmModal } from './AdminModals';
 import ExportCSV from './ExportCSV';
+import { useToast } from '../context/ToastContext';
 
 function AdminProductos({ productos, onReload }) {
   const [modalProducto, setModalProducto] = useState(null); // null = cerrado, {} = nuevo, {id,...} = editar
   const [mostrarModal, setMostrarModal] = useState(false);
   const [confirmarEliminar, setConfirmarEliminar] = useState(null);
+  const { addToast } = useToast();
 
   const handleNuevo = () => {
     setModalProducto(null);
@@ -35,13 +37,14 @@ function AdminProductos({ productos, onReload }) {
       } else {
         try {
           const errorData = await res.json();
-          alert(errorData.error || 'Error al eliminar el producto');
+          addToast(errorData.error || 'Error al eliminar el producto', 'error');
         } catch {
-          alert('Error al eliminar el producto');
+          addToast('Error al eliminar el producto', 'error');
         }
       }
     } catch (error) {
       console.error(error);
+      addToast('No se pudo conectar con el servidor', 'error');
     }
   };
 
@@ -49,13 +52,12 @@ function AdminProductos({ productos, onReload }) {
     try {
       const res = await fetch(`/api/productos/${id}`, {
         method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          credentials: 'include',
-        },
-        body: JSON.stringify({ stock: parseInt(nuevoStock) })
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ stock: parseInt(nuevoStock, 10) })
       });
       if (res.ok) onReload();
+      else addToast('No se pudo actualizar el stock', 'error');
     } catch (error) {
       console.error(error);
     }

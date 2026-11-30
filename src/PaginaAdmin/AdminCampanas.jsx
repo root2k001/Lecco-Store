@@ -2,6 +2,9 @@ import { useState, useMemo } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { enlaceCampana } from '../utils/campanaOrigen.js';
 import './AdminCampanas.css';
+import { useModalAccesible } from '../lib/useModalAccesible';
+import { useToast } from '../context/ToastContext';
+import { ConfirmModal } from './AdminModals';
 
 // ── Peticiones ──────────────────────────────────────────────────────────────
 const obtenerCampanas = async () => {
@@ -56,6 +59,7 @@ function FormularioCampana({ inicial, productos, onCerrar, onGuardado }) {
   const [error, setError] = useState('');
   const [guardando, setGuardando] = useState(false);
   const [subiendo, setSubiendo] = useState(false);
+  const refModal = useModalAccesible(onCerrar);
 
   const cambiar = (campo, valor) => setForm(prev => ({ ...prev, [campo]: valor }));
 
@@ -137,10 +141,18 @@ function FormularioCampana({ inicial, productos, onCerrar, onGuardado }) {
 
   return (
     <div className="admin-modal-overlay" onClick={onCerrar}>
-      <div className="admin-modal campana-modal" onClick={e => e.stopPropagation()}>
+      <div
+        className="admin-modal campana-modal"
+        ref={refModal}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="campana-modal-titulo"
+        tabIndex={-1}
+        onClick={e => e.stopPropagation()}
+      >
         <div className="admin-modal-header">
-          <h3>{form.id ? 'Editar campaña' : 'Nueva campaña'}</h3>
-          <button type="button" className="admin-modal-cerrar" onClick={onCerrar}>×</button>
+          <h3 id="campana-modal-titulo">{form.id ? 'Editar campaña' : 'Nueva campaña'}</h3>
+          <button type="button" className="admin-modal-cerrar" onClick={onCerrar} aria-label="Cerrar">×</button>
         </div>
 
         <form className="admin-modal-body" onSubmit={guardar}>
@@ -228,6 +240,8 @@ function AdminCampanas() {
   const queryClient = useQueryClient();
   const [formulario, setFormulario] = useState(null);
   const [copiado, setCopiado] = useState(null);
+  const [porEliminar, setPorEliminar] = useState(null);
+  const { addToast } = useToast();
 
   const { data: campanas = [], isPending, error } = useQuery({ queryKey: ['admin', 'campanas'], queryFn: obtenerCampanas });
   const { data: productos = [] } = useQuery({ queryKey: ['admin', 'productos-todos'], queryFn: obtenerTodosLosProductos });
@@ -252,10 +266,14 @@ function AdminCampanas() {
   });
 
   const eliminar = async (c) => {
-    if (!window.confirm(`¿Eliminar la campaña "${c.titulo}"? Los productos no se borran.`)) return;
-    const res = await fetch(`/api/campanas/${c.id}`, { method: 'DELETE', credentials: 'include' });
-    if (res.ok) refrescar();
-    else window.alert('No se pudo eliminar la campaña.');
+    setPorEliminar(null);
+    try {
+      const res = await fetch(`/api/campanas/${c.id}`, { method: 'DELETE', credentials: 'include' });
+      if (res.ok) refrescar();
+      else addToast('No se pudo eliminar la campaña.', 'error');
+    } catch {
+      addToast('No se pudo eliminar la campaña.', 'error');
+    }
   };
 
   const copiarEnlace = async (c) => {
@@ -321,7 +339,7 @@ function AdminCampanas() {
                       <button className="btn-accion" onClick={() => copiarEnlace(c)}>
                         {copiado === c.id ? '¡Copiado!' : 'Copiar enlace Brevo'}
                       </button>
-                      <button className="btn-accion btn-eliminar" onClick={() => eliminar(c)}>Eliminar</button>
+                      <button className="btn-accion btn-eliminar" onClick={() => setPorEliminar(c)}>Eliminar</button>
                     </div>
                   </td>
                 </tr>
@@ -337,6 +355,14 @@ function AdminCampanas() {
           productos={productos}
           onCerrar={() => setFormulario(null)}
           onGuardado={() => { setFormulario(null); refrescar(); }}
+        />
+      )}
+
+      {porEliminar && (
+        <ConfirmModal
+          mensaje={`¿Eliminar la campaña "${porEliminar.titulo}"? Los productos no se borran.`}
+          onConfirm={() => eliminar(porEliminar)}
+          onCancel={() => setPorEliminar(null)}
         />
       )}
     </div>

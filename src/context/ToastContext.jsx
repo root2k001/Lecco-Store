@@ -3,15 +3,19 @@
 import { createContext, useState, useContext, useCallback, useMemo } from 'react';
 import './Toast.css';
 
-const ToastContext = createContext();
+const ToastContext = createContext(null);
+let contadorToasts = 0;
 
-export const useToast = () => useContext(ToastContext);
+// Sin proveedor (p. ej. un componente renderizado aislado) no se rompe: los avisos se ignoran
+const SIN_PROVEEDOR = { addToast: () => {} };
+export const useToast = () => useContext(ToastContext) ?? SIN_PROVEEDOR;
 
 export const ToastProvider = ({ children }) => {
   const [toasts, setToasts] = useState([]);
 
   const addToast = useCallback((mensaje, tipo = 'success') => {
-    const id = Date.now();
+    // Id único aunque se lancen dos avisos en el mismo milisegundo (Date.now() se repetía)
+    const id = `${Date.now()}-${++contadorToasts}`;
     setToasts(prev => [...prev, { id, mensaje, tipo }]);
 
     setTimeout(() => {
@@ -30,7 +34,7 @@ export const ToastProvider = ({ children }) => {
     <ToastContext.Provider value={valor}>
       {children}
       
-      <div className="toast-container">
+      <div className="toast-container" role="status" aria-live="polite">
         {toasts.map(toast => (
           <div key={toast.id} className={`toast-notification toast-${toast.tipo}`}>
             <div className="toast-icon">
@@ -39,7 +43,7 @@ export const ToastProvider = ({ children }) => {
               {toast.tipo === 'info' && 'i'}
             </div>
             <p>{toast.mensaje}</p>
-            <button className="toast-close" onClick={() => removeToast(toast.id)}>✕</button>
+            <button className="toast-close" onClick={() => removeToast(toast.id)} aria-label="Cerrar aviso">✕</button>
           </div>
         ))}
       </div>

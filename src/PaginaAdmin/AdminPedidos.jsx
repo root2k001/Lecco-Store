@@ -1,6 +1,7 @@
 import { useState, useMemo, Fragment } from 'react';
 import ExportCSV from './ExportCSV';
 import { etiquetaMotivoAdmin } from '../lib/motivosPago.js';
+import { useToast } from '../context/ToastContext';
 
 // Colores del estado de pago (solo aplica a pedidos con Mercado Pago)
 const ESTADO_PAGO_COLORES = {
@@ -38,6 +39,7 @@ function AdminPedidos({ pedidos, onReload }) {
   
   const [cancelandoId, setCancelandoId] = useState(null);
   const [motivoCancelacion, setMotivoCancelacion] = useState('');
+  const { addToast } = useToast();
 
   const pedidosFiltrados = useMemo(() => {
     return pedidos.filter(p => {
@@ -54,10 +56,8 @@ function AdminPedidos({ pedidos, onReload }) {
     try {
       const res = await fetch(`/api/pedidos/admin/estado/${id}`, {
         method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
+        headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
-        },
         body: JSON.stringify({ estado: nuevoEstado, motivo })
       });
       if (res.ok) {
@@ -65,10 +65,11 @@ function AdminPedidos({ pedidos, onReload }) {
         setMotivoCancelacion('');
         onReload();
       } else {
-        alert('Error al actualizar el estado');
+        addToast('Error al actualizar el estado', 'error');
       }
     } catch (error) {
       console.error(error);
+      addToast('No se pudo conectar con el servidor', 'error');
     }
   };
 
@@ -82,7 +83,7 @@ function AdminPedidos({ pedidos, onReload }) {
 
   const confirmarCancelacion = (pedidoId) => {
     if (!motivoCancelacion.trim()) {
-      alert("Por favor, ingresa un motivo para la cancelación.");
+      addToast('Por favor, ingresa un motivo para la cancelación.', 'error');
       return;
     }
     actualizarEstado(pedidoId, 'cancelado', motivoCancelacion);
