@@ -19,9 +19,10 @@ El cliente está desarrollado con **Next.js (App Router)** para SEO: las página
   * **Next.js (Turbopack)**: `pnpm dev` / `pnpm build` / `pnpm start` (puerto 5173). El proxy `/api` al backend está en `next.config.mjs` (`BACKEND_URL`).
   * **Vite + `@vitejs/plugin-react`**: solo como base de Vitest para los tests.
   * **ESLint (`^9.39.1`)**: Análisis estático y linting del código.
+  * **Stylelint (`^18.1.0`)** + `stylelint-config-recommended`: lint de CSS (solo errores reales: propiedades inválidas o duplicadas, selectores repetidos, bloques vacíos). `pnpm lint` ejecuta ESLint y Stylelint.
 * **Testing:**
   * **Vitest (`^5.0.3`)**: Framework de pruebas unitarias.
-  * **Testing Library (`@testing-library/react`, `jest-dom`, `user-event`)** + **Happy DOM (`^20.14.5`)**: Simulación del DOM y pruebas de componentes.
+  * **Testing Library (`@testing-library/react`, `jest-dom`, `user-event`)** + **Happy DOM (`^21.0.4`)**: Simulación del DOM y pruebas de componentes.
 
 
 
