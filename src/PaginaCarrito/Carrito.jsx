@@ -8,6 +8,7 @@ import { useCarrito } from '../context/CarritoContext'
 import AuthModal from '../Compartidos/AuthModal/AuthModal'
 import { obtenerCampanaOrigen } from '../utils/campanaOrigen.js'
 import { WHATSAPP_NUMERO } from '../lib/sitio.js'
+import { useToast } from '../context/ToastContext'
 
 function Carrito() {
     const { carrito, eliminarDelCarrito, incrementarCantidad, decrementarCantidad, vaciarCarrito } = useCarrito()
@@ -15,6 +16,9 @@ function Carrito() {
 
     const [showAuthModal, setShowAuthModal] = useState(false)
     const [compraExitosa, setCompraExitosa] = useState(false)
+    // Enlace de respaldo: Safari/iOS bloquean window.open tras un await (ya no es un clic directo)
+    const [enlaceWhatsApp, setEnlaceWhatsApp] = useState('')
+    const { addToast } = useToast()
     const [procesando, setProcesando] = useState(false)
 
     // Nuevo estado para el formulario de envío
@@ -38,6 +42,12 @@ function Carrito() {
             .catch(() => { })
         return () => { activo = false }
     }, [])
+
+    // Tras confirmar, el formulario largo deja la página desplazada y el mensaje de éxito
+    // (con el enlace de respaldo a WhatsApp) quedaba fuera de la vista: se vuelve arriba
+    useEffect(() => {
+        if (compraExitosa) window.scrollTo(0, 0)
+    }, [compraExitosa])
 
     const total = carrito.reduce((acc, item) => acc + (item.price * item.quantity), 0)
     const cantidadTotal = carrito.reduce((acc, item) => acc + item.quantity, 0)
@@ -127,6 +137,7 @@ function Carrito() {
             // 2. Abrir WhatsApp con el resumen del pedido
             const mensaje = generarMensajeWhatsApp(numeroPedido)
             const urlWhatsApp = `https://wa.me/${WHATSAPP_NUMERO}?text=${encodeURIComponent(mensaje)}`
+            setEnlaceWhatsApp(urlWhatsApp)
             window.open(urlWhatsApp, '_blank', 'noopener,noreferrer')
 
             // 3. Mostrar pantalla de éxito y vaciar carrito
@@ -135,7 +146,7 @@ function Carrito() {
             setMostrarEnvio(false)
         } catch (error) {
             console.error('Error:', error)
-            alert(error.message || 'Hubo un problema al procesar tu pedido. Por favor intenta de nuevo.')
+            addToast(error.message || 'Hubo un problema al procesar tu pedido. Por favor intenta de nuevo.', 'error')
         } finally {
             setProcesando(false)
         }
@@ -147,10 +158,18 @@ function Carrito() {
             <div className="carrito-page">
                 <div className="carrito-vacio" style={{ marginTop: '50px' }}>
 
-                    <h2>¡Gracias la confianza  !</h2>
+                    <h2>¡Gracias por tu confianza!</h2>
                     <p>Tu pedido ha sido registrado exitosamente y será enviado a:</p>
                     <p><strong>{envioDatos.direccion}, {envioDatos.ciudad}</strong></p>
-                    <p>se estara concretando la compra por whatsApp en un momento </p>
+                    <p>Se concretará la compra por WhatsApp en un momento.</p>
+                    {enlaceWhatsApp && (
+                        <p>
+                            ¿No se abrió WhatsApp?{' '}
+                            <a href={enlaceWhatsApp} target="_blank" rel="noopener noreferrer">
+                                Abrir el chat con tu pedido
+                            </a>
+                        </p>
+                    )}
                     <br />
                     <Link href="/Lentes" className="btn-seguir-comprando" onClick={() => setCompraExitosa(false)}>
                         Volver a la tienda
