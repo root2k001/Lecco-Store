@@ -9,6 +9,7 @@ import { useFavoritos } from '../../context/FavoritosContext'
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import AuthModal from '../AuthModal/AuthModal'
+import { useModalAccesible } from '../../lib/useModalAccesible'
 import { CLAVE_CAMPANAS_ACTIVAS, obtenerCampanasActivas } from '../../utils/campanasApi.js'
 
 function Cabecera() {
@@ -27,6 +28,7 @@ function Cabecera() {
     })
 
     const toggleModal = () => setMostrarModal(!mostrarModal)
+    const refModalCarrito = useModalAccesible(() => setMostrarModal(false), mostrarModal)
     const toggleMenuMobile = () => setMenuMobileAbierto(!menuMobileAbierto)
     const total = carrito.reduce((acc, item) => acc + (item.price * item.quantity), 0)
 
@@ -110,10 +112,18 @@ function Cabecera() {
 
             {mostrarModal && (
                 <div className="carrito-modal-overlay" onClick={toggleModal}>
-                    <div className="carrito-modal" onClick={(e) => e.stopPropagation()}>
+                    <div
+                        className="carrito-modal"
+                        ref={refModalCarrito}
+                        role="dialog"
+                        aria-modal="true"
+                        aria-labelledby="carrito-modal-titulo"
+                        tabIndex={-1}
+                        onClick={(e) => e.stopPropagation()}
+                    >
                         <div className="carrito-modal-header">
-                            <h2>Tu Carrito</h2>
-                            <button className="carrito-modal-cerrar" onClick={toggleModal}>×</button>
+                            <h2 id="carrito-modal-titulo">Tu Carrito</h2>
+                            <button className="carrito-modal-cerrar" onClick={toggleModal} aria-label="Cerrar carrito">×</button>
                         </div>
                         <div className="carrito-modal-body">
                             {carrito.length === 0 ? (

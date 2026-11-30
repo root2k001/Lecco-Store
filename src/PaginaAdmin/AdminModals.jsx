@@ -1,4 +1,5 @@
 import { useState, useRef } from 'react';
+import { useModalAccesible } from '../lib/useModalAccesible';
 
 /**
  * Modal reutilizable para Crear / Editar un producto
@@ -34,6 +35,7 @@ function ProductoModal({ producto, onClose, onSave }) {
   const [progresoTexto, setProgresoTexto] = useState('');
   const [dragActivo, setDragActivo] = useState(false);
   const [modoUrl, setModoUrl] = useState(false);
+  const refModal = useModalAccesible(onClose);
   const inputFileRef = useRef(null);
 
 
@@ -212,10 +214,18 @@ function ProductoModal({ producto, onClose, onSave }) {
 
   return (
     <div className="admin-modal-overlay" onClick={onClose}>
-      <div className="admin-modal" onClick={e => e.stopPropagation()}>
+      <div
+        className="admin-modal"
+        ref={refModal}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="producto-modal-titulo"
+        tabIndex={-1}
+        onClick={e => e.stopPropagation()}
+      >
         <div className="admin-modal-header">
-          <h3>{esEdicion ? 'Editar Producto' : 'Nuevo Producto'}</h3>
-          <button className="admin-modal-cerrar" onClick={onClose}>×</button>
+          <h3 id="producto-modal-titulo">{esEdicion ? 'Editar Producto' : 'Nuevo Producto'}</h3>
+          <button className="admin-modal-cerrar" onClick={onClose} aria-label="Cerrar">×</button>
         </div>
 
         <form className="admin-modal-body" onSubmit={handleSubmit}>
@@ -510,9 +520,18 @@ function ProductoModal({ producto, onClose, onSave }) {
  * Modal de confirmación para eliminar
  */
 function ConfirmModal({ mensaje, onConfirm, onCancel }) {
+  const refModal = useModalAccesible(onCancel);
   return (
     <div className="admin-modal-overlay" onClick={onCancel}>
-      <div className="admin-modal admin-modal-confirm" onClick={e => e.stopPropagation()}>
+      <div
+        className="admin-modal admin-modal-confirm"
+        ref={refModal}
+        role="alertdialog"
+        aria-modal="true"
+        aria-label={mensaje}
+        tabIndex={-1}
+        onClick={e => e.stopPropagation()}
+      >
         <div className="admin-modal-body" style={{ textAlign: 'center', padding: '32px 24px' }}>
           <div className="confirm-icon">
             <svg viewBox="0 0 24 24" width="40" height="40" stroke="#ef4444" strokeWidth="1.5" fill="none">

@@ -72,3 +72,10 @@ h3 {
     animation: none;
   }
 }
+
+/* Los diálogos reciben el foco al abrirse (accesibilidad); el contenedor no muestra
+   el anillo de foco porque no es un control. Los botones internos sí lo muestran. */
+[role="dialog"]:focus,
+[role="alertdialog"]:focus {
+  outline: none;
+}

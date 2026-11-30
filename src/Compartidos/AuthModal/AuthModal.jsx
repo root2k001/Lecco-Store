@@ -1,6 +1,9 @@
+'use client';
+
 import { useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import './AuthModal.css';
+import { useModalAccesible } from '../../lib/useModalAccesible';
 
 const AuthModal = ({ onClose, onSuccess }) => {
     const [isLogin, setIsLogin] = useState(true);
@@ -13,6 +16,7 @@ const AuthModal = ({ onClose, onSuccess }) => {
     const [loading, setLoading] = useState(false);
 
     const { login, registro } = useAuth();
+    const refModal = useModalAccesible(onClose);
 
     const handleSubmit = async (e) => {
         e.preventDefault();
@@ -38,12 +42,19 @@ const AuthModal = ({ onClose, onSuccess }) => {
 
     return (
         <div className="auth-modal-overlay">
-            <div className="auth-modal-content">
-                <button className="btn-close-modal" onClick={onClose}>×</button>
-                <h2>{isLogin ? 'Inicia Sesión' : 'Crea una Cuenta'}</h2>
+            <div
+                className="auth-modal-content"
+                ref={refModal}
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="auth-modal-titulo"
+                tabIndex={-1}
+            >
+                <button className="btn-close-modal" onClick={onClose} aria-label="Cerrar">×</button>
+                <h2 id="auth-modal-titulo">{isLogin ? 'Inicia Sesión' : 'Crea una Cuenta'}</h2>
                 <p className="auth-subtitle">Para proceder al pago necesitamos tus datos</p>
 
-                {error && <div className="auth-error">{error}</div>}
+                {error && <div className="auth-error" role="alert">{error}</div>}
 
                 <form onSubmit={handleSubmit} className="auth-form">
                     {!isLogin && (

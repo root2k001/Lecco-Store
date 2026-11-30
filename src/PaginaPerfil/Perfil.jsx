@@ -6,20 +6,30 @@ import { useRouter } from 'next/navigation';
 import Cabecera from '../Compartidos/cabecera/cabecera';
 import PiePagina from '../Compartidos/footer/Footer';
 import './Perfil.css';
+import { useModalAccesible } from '../lib/useModalAccesible';
 
 // Modal de detalle de pedido
 function ModalDetallePedido({ pedido, onClose }) {
+  const refModal = useModalAccesible(onClose, Boolean(pedido));
   if (!pedido) return null;
 
   return (
     <div className="detalle-pedido-overlay" onClick={onClose}>
-      <div className="detalle-pedido-modal" onClick={e => e.stopPropagation()}>
+      <div
+        className="detalle-pedido-modal"
+        ref={refModal}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="detalle-pedido-titulo"
+        tabIndex={-1}
+        onClick={e => e.stopPropagation()}
+      >
         <div className="detalle-pedido-header">
           <div>
-            <h3>Pedido #{pedido.id}</h3>
+            <h3 id="detalle-pedido-titulo">Pedido #{pedido.id}</h3>
             <span className={`pedido-estado ${pedido.estado}`}>{pedido.estado}</span>
           </div>
-          <button className="detalle-pedido-cerrar" onClick={onClose}>×</button>
+          <button className="detalle-pedido-cerrar" onClick={onClose} aria-label="Cerrar">×</button>
         </div>
 
         <div className="detalle-pedido-body">
