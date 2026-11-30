@@ -77,6 +77,7 @@ model Pedido {
   estadoPago      String  @default("pendiente") // pendiente | aprobado | rechazado | reembolsado | revision
   mpPreferenciaId String? // preferencia de Checkout Pro de Mercado Pago
   mpPagoId        String? // último pago de Mercado Pago asociado
+  mpDetalleEstado String? // status_detail del último pago (p. ej. cc_rejected_high_risk)
 
   @@index([usuarioId, creadoEn]) // /mis-pedidos
   @@index([creadoEn])            // listado admin y pedidos de hoy

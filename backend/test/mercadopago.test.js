@@ -74,12 +74,40 @@ describe('mercadoPagoService', () => {
       [{ productoId: 3, nombre: 'Gafa', cantidad: 2, precioUnit: '19.90' }],
       new Date('2026-01-01T00:00:00Z')
     );
-    assert.deepEqual(pref.items, [{ id: '3', title: 'Gafa', quantity: 2, unit_price: 19.9, currency_id: 'PEN' }]);
+    assert.deepEqual(pref.items, [{ id: '3', title: 'Gafa', quantity: 2, unit_price: 19.9, currency_id: 'PEN', category_id: 'fashion' }]);
+    assert.equal(pref.payer, undefined);
     assert.equal(pref.external_reference, '7');
     assert.equal(pref.back_urls.success, 'https://tienda.test/pago/resultado');
     assert.equal(pref.auto_return, 'approved');
     assert.equal(pref.notification_url, 'https://api.tienda.test/api/webhooks/mercadopago');
     assert.equal(pref.expiration_date_to, '2026-01-02T00:00:00.000Z');
+  });
+
+  it('construirPreferencia envía datos del comprador y del producto para el antifraude', () => {
+    const pref = servicio.construirPreferencia(
+      { id: 8, telefono: '+51 966 894 989', direccion: 'Av. Próceres 675', codigoPostal: '15107' },
+      [{ productoId: 3, nombre: 'Gafa', cantidad: 1, precioUnit: 9, descripcion: 'Lentes de sol', imagen: 'https://res.cloudinary.com/x.jpg' }],
+      new Date('2026-01-01T00:00:00Z'),
+      { nombre: 'Ana María Pérez', email: 'ana@test.pe' }
+    );
+    assert.deepEqual(pref.payer, {
+      name: 'Ana',
+      surname: 'María Pérez',
+      email: 'ana@test.pe',
+      phone: { area_code: '51', number: '966894989' },
+      address: { street_name: 'Av. Próceres 675', zip_code: '15107' }
+    });
+    assert.equal(pref.items[0].description, 'Lentes de sol');
+    assert.equal(pref.items[0].picture_url, 'https://res.cloudinary.com/x.jpg');
+  });
+
+  it('un invitado solo envía teléfono y dirección; imágenes no https se omiten', () => {
+    const pref = servicio.construirPreferencia(
+      { id: 9, telefono: '966894989' },
+      [{ productoId: 1, nombre: 'X', cantidad: 1, precioUnit: 10, imagen: 'http://inseguro/x.jpg' }]
+    );
+    assert.deepEqual(pref.payer, { phone: { area_code: '51', number: '966894989' } });
+    assert.equal(pref.items[0].picture_url, undefined);
   });
 
   it('con URLs locales (http) no envía auto_return ni notification_url', () => {
@@ -244,6 +272,17 @@ describe('Flujo de pago con Mercado Pago', { skip: !urlSegura && 'define TEST_DA
     assert.equal(pedido.estadoPago, 'aprobado');
   });
 
+  it('un pago rechazado guarda el motivo (status_detail) y lo devuelve al confirmar', async () => {
+    const { data } = await crearPedidoMP();
+    mp.pagos['4001'] = { id: 4001, status: 'rejected', status_detail: 'cc_rejected_high_risk', external_reference: String(data.pedido.id), transaction_amount: 100 };
+    await webhook(4001);
+    const pedido = await prisma.pedido.findUnique({ where: { id: data.pedido.id } });
+    assert.equal(pedido.estadoPago, 'rechazado');
+    assert.equal(pedido.mpDetalleEstado, 'cc_rejected_high_risk');
+    const r = await pedir('POST', '/api/pedidos/pago/confirmar', { body: { pagoId: '4001' } });
+    assert.equal(r.data.detalle, 'cc_rejected_high_risk');
+  });
+
   it('un importe menor al total deja el pago en revisión', async () => {
     const { data } = await crearPedidoMP();
     mp.pagos['2001'] = { id: 2001, status: 'approved', external_reference: String(data.pedido.id), transaction_amount: 1, currency_id: 'PEN' };
@@ -258,7 +297,7 @@ describe('Flujo de pago con Mercado Pago', { skip: !urlSegura && 'define TEST_DA
     mp.pagos['3001'] = { id: 3001, status: 'in_process', external_reference: String(data.pedido.id), transaction_amount: 100 };
     const r = await pedir('POST', '/api/pedidos/pago/confirmar', { body: { pagoId: '3001' } });
     assert.equal(r.status, 200);
-    assert.deepEqual(r.data, { pedidoId: data.pedido.id, estadoPago: 'pendiente', estado: 'pendiente' });
+    assert.deepEqual(r.data, { pedidoId: data.pedido.id, estadoPago: 'pendiente', estado: 'pendiente', detalle: null });
 
     assert.equal((await pedir('POST', '/api/pedidos/pago/confirmar', { body: { pagoId: 'abc' } })).status, 400);
     assert.equal((await pedir('POST', '/api/pedidos/pago/confirmar', { body: { pagoId: '9999' } })).status, 502);

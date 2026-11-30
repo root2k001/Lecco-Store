@@ -18,6 +18,37 @@ export const mercadoPagoHabilitado = () => Boolean(process.env.MERCADOPAGO_ACCES
 
 const urlBase = (valor) => (valor || '').split(',')[0].trim().replace(/\/$/, '');
 
+// Categoría de MP para los artículos (lentes/gafas = moda). Ayuda al antifraude a evaluar la compra.
+const CATEGORIA_MP = 'fashion';
+
+/**
+ * Datos del comprador para la preferencia. Mercado Pago los usa en su análisis de riesgo:
+ * sin ellos rechaza más pagos legítimos (cc_rejected_high_risk). Solo se envía lo que existe.
+ * @param {{ telefono?: string, direccion?: string, codigoPostal?: string }} pedido
+ * @param {{ nombre?: string, email?: string } | null} comprador usuario logueado (los invitados no tienen)
+ */
+export const construirPagador = (pedido, comprador) => {
+  const payer = {};
+  const nombre = String(comprador?.nombre || '').trim();
+  if (nombre) {
+    const [primero, ...resto] = nombre.split(/\s+/);
+    payer.name = primero;
+    if (resto.length) payer.surname = resto.join(' ');
+  }
+  if (comprador?.email) payer.email = comprador.email;
+
+  const telefono = String(pedido.telefono || '').replace(/\D/g, '').replace(/^51(?=9\d{8}$)/, '');
+  if (telefono) payer.phone = { area_code: '51', number: telefono };
+
+  if (pedido.direccion || pedido.codigoPostal) {
+    payer.address = {
+      ...(pedido.direccion ? { street_name: String(pedido.direccion).slice(0, 250) } : {}),
+      ...(pedido.codigoPostal ? { zip_code: String(pedido.codigoPostal) } : {})
+    };
+  }
+  return Object.keys(payer).length ? payer : undefined;
+};
+
 const llamarApi = async (metodo, ruta, { body, idempotencia } = {}) => {
   const res = await fetch(API_MP + ruta, {
     method: metodo,
@@ -39,12 +70,14 @@ const llamarApi = async (metodo, ruta, { body, idempotencia } = {}) => {
 /**
  * Construye el cuerpo de la preferencia. Los precios vienen SIEMPRE de la BD.
  * @param {{ id: number }} pedido
- * @param {{ productoId: number, nombre: string, cantidad: number, precioUnit: any }[]} lineas
+ * @param {{ productoId: number, nombre: string, cantidad: number, precioUnit: any, descripcion?: string, imagen?: string }[]} lineas
+ * @param {{ nombre?: string, email?: string } | null} comprador
  */
-export const construirPreferencia = (pedido, lineas, ahora = new Date()) => {
+export const construirPreferencia = (pedido, lineas, ahora = new Date(), comprador = null) => {
   const frontend = urlBase(process.env.FRONTEND_URL) || 'http://localhost:5173';
   const backend = urlBase(process.env.BACKEND_PUBLIC_URL);
   const retorno = `${frontend}/pago/resultado`;
+  const payer = construirPagador(pedido, comprador);
 
   const preferencia = {
     items: lineas.map(l => ({
@@ -52,8 +85,12 @@ export const construirPreferencia = (pedido, lineas, ahora = new Date()) => {
       title: String(l.nombre).slice(0, 250),
       quantity: l.cantidad,
       unit_price: Number(l.precioUnit),
-      currency_id: MONEDA
+      currency_id: MONEDA,
+      category_id: CATEGORIA_MP,
+      ...(l.descripcion ? { description: String(l.descripcion).slice(0, 250) } : {}),
+      ...(typeof l.imagen === 'string' && l.imagen.startsWith('https://') ? { picture_url: l.imagen } : {})
     })),
+    ...(payer ? { payer } : {}),
     external_reference: String(pedido.id),
     metadata: { pedido_id: pedido.id },
     back_urls: { success: retorno, failure: retorno, pending: retorno },
@@ -73,9 +110,9 @@ export const construirPreferencia = (pedido, lineas, ahora = new Date()) => {
 };
 
 /** Crea la preferencia de Checkout Pro y devuelve { id, initPoint }. */
-export const crearPreferencia = async (pedido, lineas) => {
+export const crearPreferencia = async (pedido, lineas, comprador = null) => {
   const data = await llamarApi('POST', '/checkout/preferences', {
-    body: construirPreferencia(pedido, lineas),
+    body: construirPreferencia(pedido, lineas, new Date(), comprador),
     idempotencia: `lecco-pedido-${pedido.id}`
   });
   // Con credenciales TEST-... se usa el checkout de pruebas

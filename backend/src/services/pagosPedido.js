@@ -1,3 +1,4 @@
+import * as Sentry from '@sentry/node';
 import prisma from '../prisma.js';
 import { obtenerPago, mapearEstadoPago } from './mercadoPagoService.js';
 
@@ -16,7 +17,7 @@ export const sincronizarPagoMercadoPago = async (pagoId) => {
   if (!pedido || pedido.metodoPago !== 'mercadopago') return null;
 
   const idPago = String(pago.id);
-  const resultado = { pedidoId, estadoPago: pedido.estadoPago, estado: pedido.estado };
+  const resultado = { pedidoId, estadoPago: pedido.estadoPago, estado: pedido.estado, detalle: pedido.mpDetalleEstado ?? null };
 
   // Un pedido puede tener varios intentos: un intento posterior fallido no pisa uno aprobado
   if (pedido.estadoPago === 'aprobado' && pedido.mpPagoId && pedido.mpPagoId !== idPago) {
@@ -35,13 +36,28 @@ export const sincronizarPagoMercadoPago = async (pagoId) => {
     }
   }
 
-  const data = { estadoPago, mpPagoId: idPago };
+  // Motivo que da MP (cc_rejected_high_risk, cc_rejected_insufficient_amount, accredited...)
+  const detalle = pago.status_detail ? String(pago.status_detail).slice(0, 80) : null;
+
+  const data = { estadoPago, mpPagoId: idPago, mpDetalleEstado: detalle };
   // Pago confirmado → el pedido pasa a preparación
   if (estadoPago === 'aprobado' && pedido.estado === 'pendiente') data.estado = 'procesando';
 
-  if (data.estadoPago !== pedido.estadoPago || idPago !== pedido.mpPagoId || data.estado) {
+  const cambio = data.estadoPago !== pedido.estadoPago || idPago !== pedido.mpPagoId || detalle !== pedido.mpDetalleEstado;
+  if (cambio || data.estado) {
     await prisma.pedido.update({ where: { id: pedidoId }, data });
   }
 
-  return { pedidoId, estadoPago, estado: data.estado || pedido.estado };
+  // Un rechazo no es un error del código, pero conviene verlo: log y aviso en Sentry agrupado por motivo
+  if (cambio && estadoPago === 'rechazado') {
+    console.warn(`[MercadoPago] Pago ${idPago} del pedido #${pedidoId} rechazado: ${detalle || 'sin detalle'}`);
+    Sentry.captureMessage(`Pago de Mercado Pago rechazado: ${detalle || 'sin detalle'}`, {
+      level: 'warning',
+      fingerprint: ['mp-pago-rechazado', detalle || 'sin-detalle'],
+      tags: { mp_status_detail: detalle || 'sin-detalle' },
+      extra: { pedidoId, pagoId: idPago }
+    });
+  }
+
+  return { pedidoId, estadoPago, estado: data.estado || pedido.estado, detalle };
 };

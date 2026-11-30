@@ -8,6 +8,7 @@ import Cabecera from '../Compartidos/cabecera/cabecera.jsx'
 import PiePagina from '../Compartidos/footer/Footer.jsx'
 
 import { WHATSAPP_NUMERO } from '../lib/sitio.js'
+import { mensajeRechazoCliente } from '../lib/motivosPago.js'
 
 // Estado que MP pone en la URL de retorno → estado interno (solo como respaldo visual)
 const estadoDesdeUrl = (status) => {
@@ -66,6 +67,8 @@ function PagoResultado() {
     const estadoPago = resultado?.estadoPago || estadoDesdeUrl(params.get('status') || params.get('collection_status'))
     const pedidoId = resultado?.pedidoId || (/^\d+$/.test(pedidoUrl || '') ? pedidoUrl : null)
     const mensaje = MENSAJES[estadoPago] || MENSAJES.pendiente
+    // Si MP dio un motivo de rechazo conocido, se explica al cliente qué hacer
+    const textoMensaje = (estadoPago === 'rechazado' && mensajeRechazoCliente(resultado?.detalle)) || mensaje.texto
 
     const urlWhatsApp = `https://wa.me/${WHATSAPP_NUMERO}?text=${encodeURIComponent(
         `Hola, quiero coordinar el pago de mi pedido${pedidoId ? ` #${pedidoId}` : ''}.`
@@ -82,7 +85,7 @@ function PagoResultado() {
                         <>
                             <h2>{mensaje.titulo}</h2>
                             {pedidoId && <p>Pedido <strong>#{pedidoId}</strong></p>}
-                            <p>{mensaje.texto}</p>
+                            <p>{textoMensaje}</p>
                             <br />
                             {(estadoPago === 'rechazado' || estadoPago === 'reembolsado' || estadoPago === 'revision') && (
                                 <a href={urlWhatsApp} target="_blank" rel="noopener noreferrer" className="btn-checkout"

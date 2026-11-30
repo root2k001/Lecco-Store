@@ -104,7 +104,10 @@ router.post('/', crearPedidoLimiter, optionalToken, async (req, res) => {
           precioUnit: producto.precio,
           color: producto.color // copia del color al momento de la compra
         });
-        lineasPago.push({ productoId: producto.id, nombre: producto.nombre, cantidad: item.cantidad, precioUnit: producto.precio });
+        lineasPago.push({
+          productoId: producto.id, nombre: producto.nombre, cantidad: item.cantidad, precioUnit: producto.precio,
+          descripcion: producto.descripcion, imagen: producto.imagen
+        });
 
         totalCalculado = totalCalculado.add(producto.precio.mul(item.cantidad));
 
@@ -153,7 +156,11 @@ router.post('/', crearPedidoLimiter, optionalToken, async (req, res) => {
     let initPoint;
     if (metodoPago === 'mercadopago') {
       try {
-        const preferencia = await crearPreferencia(nuevoPedido, lineasPago);
+        // Nombre y email del cliente logueado: mejoran la aprobación en el antifraude de MP
+        const comprador = usuarioId
+          ? await prisma.usuario.findUnique({ where: { id: usuarioId }, select: { nombre: true, email: true } })
+          : null;
+        const preferencia = await crearPreferencia(nuevoPedido, lineasPago, comprador);
         nuevoPedido = await prisma.pedido.update({
           where: { id: nuevoPedido.id },
           data: { mpPreferenciaId: preferencia.id },

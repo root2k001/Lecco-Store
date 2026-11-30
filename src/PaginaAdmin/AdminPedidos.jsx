@@ -1,5 +1,6 @@
 import { useState, useMemo, Fragment } from 'react';
 import ExportCSV from './ExportCSV';
+import { etiquetaMotivoAdmin } from '../lib/motivosPago.js';
 
 // Colores del estado de pago (solo aplica a pedidos con Mercado Pago)
 const ESTADO_PAGO_COLORES = {
@@ -21,6 +22,11 @@ function CeldaPago({ pedido }) {
       <span style={{ fontSize: '11px', padding: '1px 6px', borderRadius: '8px', width: 'fit-content', color: c.color, background: c.bg }}>
         {pedido.estadoPago}
       </span>
+      {pedido.estadoPago === 'rechazado' && pedido.mpDetalleEstado && (
+        <span style={{ fontSize: '11px', color: '#991b1b' }} title={pedido.mpDetalleEstado}>
+          {etiquetaMotivoAdmin(pedido.mpDetalleEstado)}
+        </span>
+      )}
     </div>
   );
 }
@@ -96,6 +102,7 @@ function AdminPedidos({ pedidos, onReload }) {
     { label: 'Estado', accessor: p => p.estado },
     { label: 'Método de pago', accessor: p => p.metodoPago || 'whatsapp' },
     { label: 'Estado de pago', accessor: p => (p.metodoPago === 'mercadopago' ? p.estadoPago : '') },
+    { label: 'Motivo del pago', accessor: p => (p.metodoPago === 'mercadopago' ? etiquetaMotivoAdmin(p.mpDetalleEstado) || '' : '') },
     { label: 'Dirección', accessor: p => p.direccion || '' },
     { label: 'Ciudad', accessor: p => p.ciudad || '' }
   ];
