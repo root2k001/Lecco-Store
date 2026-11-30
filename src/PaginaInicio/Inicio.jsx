@@ -36,7 +36,7 @@ function CategoriaCarrusel({ imagenes, fallbackClass }) {
   }, [imagenes]);
 
   if (!imagenes || imagenes.length === 0) {
-    return <div className={`categoria-img-placeholder ${fallbackClass}`}></div>;
+    return <div className={`${styles['categoria-img-placeholder']} ${styles[fallbackClass] || ''}`}></div>;
   }
 
   return (
@@ -262,65 +262,65 @@ function Inicio({ datosIniciales = null }) {
 
 
   return (
-    <div className={`${styles['inicio-pagina'] || 'inicio-pagina'}`}>
+    <div className={styles['inicio-pagina']}>
       <Cabecera />
       <Suspense fallback={null}>
         <AvisoSuscripcion />
       </Suspense>
 
       {/* HERO SECTION */}
-      <section className={`${styles['hero-section'] || 'hero-section'}`}>
-        <div className={`${styles['hero-background'] || 'hero-background'}`}></div>
-        <div className={`${styles['hero-overlay'] || 'hero-overlay'}`}></div>
-        <div className={`${styles['hero-content'] || 'hero-content'}`}>
-          <h1 className={`${styles['hero-title'] || 'hero-title'}`}>Lecco</h1>
-          <p className={`${styles['hero-subtitle'] || 'hero-subtitle'}`}>El estilo perfecto empieza por tu mirada</p>
-          <Link href="/Lentes" className={`${styles['hero-btn'] || 'hero-btn'}`}>Ver Colección</Link>
+      <section className={styles['hero-section']}>
+        <div className={styles['hero-background']}></div>
+        <div className={styles['hero-overlay']}></div>
+        <div className={styles['hero-content']}>
+          <h1 className={styles['hero-title']}>Lecco</h1>
+          <p className={styles['hero-subtitle']}>El estilo perfecto empieza por tu mirada</p>
+          <Link href="/Lentes" className={styles['hero-btn']}>Ver Colección</Link>
         </div>
       </section>
 
 
 
       {/* CATEGORIES SECTION */}
-      <section className={styles?.['categorias-section'] || 'categorias-section'}>
-        <h2 className={styles?.['section-title'] || 'section-title'}>Encuentra tu estilo</h2>
-        <div className={styles?.['categorias-grid'] || 'categorias-grid'}>
+      <section className={styles['categorias-section']}>
+        <h2 className={styles['section-title']}>Encuentra tu estilo</h2>
+        <div className={styles['categorias-grid']}>
           <Link
             href="/Lentes"
-            className={styles?.['categoria-card'] || 'categoria-card'}
+            className={styles['categoria-card']}
           >
             <CategoriaCarrusel
               imagenes={obtenerImagenesValidas(todosLosProductos, (p) => p.genero === "unisex")}
               fallbackClass="unisex-bg"
             />
-            <div className={styles?.['categoria-info'] || 'categoria-info'}>
-              <span className={styles?.['categoria-link'] || 'categoria-link'}>Explorar →</span>
+            <div className={styles['categoria-info']}>
+              <span className={styles['categoria-link']}>Explorar →</span>
             </div>
           </Link>
 
           <Link
             href="/Lentes"
-            className={styles?.['categoria-card'] || 'categoria-card'}
+            className={styles['categoria-card']}
           >
             <CategoriaCarrusel
               imagenes={obtenerImagenesValidas(todosLosProductos, (p) => p.genero === "unisex")}
               fallbackClass="unisex-bg"
             />
-            <div className={styles?.['categoria-info'] || 'categoria-info'}>
-              <span className={styles?.['categoria-link'] || 'categoria-link'}>Explorar →</span>
+            <div className={styles['categoria-info']}>
+              <span className={styles['categoria-link']}>Explorar →</span>
             </div>
           </Link>
 
           <Link
             href="/Lentes"
-            className={styles?.['categoria-card'] || 'categoria-card'}
+            className={styles['categoria-card']}
           >
             <CategoriaCarrusel
               imagenes={obtenerImagenesValidas(todosLosProductos, (p) => p.genero === "unisex")}
               fallbackClass="unisex-bg"
             />
-            <div className={styles?.['categoria-info'] || 'categoria-info'}>
-              <span className={styles?.['categoria-link'] || 'categoria-link'}>Explorar →</span>
+            <div className={styles['categoria-info']}>
+              <span className={styles['categoria-link']}>Explorar →</span>
             </div>
           </Link>
         </div>
