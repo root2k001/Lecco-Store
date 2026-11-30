@@ -7,7 +7,6 @@
   min-height: 100vh;
 }
 
-
 /* ==========================================================================
    2. HERO SECTION (PORTADA)
    ========================================================================== */
@@ -89,7 +88,6 @@
   color: #000;
 }
 
-
 /* ==========================================================================
    3. ENCABEZADOS DE SECCIÓN
    ========================================================================== */
@@ -101,7 +99,6 @@
   color: var(--color-primary);
   letter-spacing: 1px;
 }
-
 
 /* ==========================================================================
    4. SECCIÓN DE CATEGORÍAS
@@ -165,13 +162,6 @@
 }
 
 /* Fondos de respaldo mientras cargan imágenes */
-.hombre-bg {
-  background-color: #e2e8f0;
-}
-
-.mujer-bg {
-  background-color: #cbd5e1;
-}
 
 .unisex-bg {
   background-color: #f1f5f9;
@@ -208,123 +198,6 @@
   color: var(--color-primary);
 }
 
-
-/* ==========================================================================
-   5. SECCIÓN DE PRODUCTOS DESTACADOS
-   ========================================================================== */
-.destacados-section {
-  padding: 100px 5%;
-}
-
-.destacados-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-end;
-  max-width: 1400px;
-  margin: 0 auto 50px;
-}
-
-.destacados-header .section-title {
-  margin-bottom: 0;
-  text-align: left;
-}
-
-.link-ver-todo {
-  color: var(--color-primary);
-  text-decoration: none;
-  font-size: 0.9rem;
-  letter-spacing: 1px;
-  text-transform: uppercase;
-  border-bottom: 1px solid var(--color-primary);
-  padding-bottom: 2px;
-  transition: opacity 0.25s ease;
-}
-
-.link-ver-todo:hover {
-  opacity: 0.7;
-}
-
-.destacados-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-  gap: 40px;
-  max-width: 1400px;
-  margin: 0 auto;
-}
-
-.destacado-card {
-  text-decoration: none;
-  color: inherit;
-  display: block;
-}
-
-.destacado-img-wrapper {
-  background-color: #f0f0f0;
-  aspect-ratio: 4 / 3;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin-bottom: 15px;
-  overflow: hidden;
-}
-
-.destacado-img-wrapper img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  transition: transform 0.5s ease;
-}
-
-.destacado-card:hover .destacado-img-wrapper img {
-  transform: scale(1.05);
-}
-
-.destacado-info h4 {
-  font-size: 1rem;
-  font-weight: 500;
-  margin-bottom: 5px;
-  color: var(--color-primary);
-}
-
-.destacado-info p {
-  color: var(--color-text-muted);
-  font-size: 0.9rem;
-}
-
-
-/* ==========================================================================
-   6. SECCIÓN HISTORIA DE MARCA
-   ========================================================================== */
-.historia-section {
-  padding: 100px 5%;
-}
-
-.historia-content {
-  display: flex;
-  align-items: center;
-  max-width: 1200px;
-  margin: 0 auto;
-  gap: 60px;
-}
-
-.historia-texto {
-  flex: 1;
-}
-
-.historia-texto h2 {
-  font-size: 2.5rem;
-  font-weight: 400;
-  margin-bottom: 20px;
-  color: var(--color-primary);
-}
-
-.historia-texto p {
-  color: var(--color-text-muted);
-  font-size: 1.1rem;
-  line-height: 1.8;
-  margin-bottom: 30px;
-}
-
 .btn-secundario {
   display: inline-block;
   padding: 14px 30px;
@@ -342,18 +215,6 @@
   background-color: var(--color-primary);
   color: var(--color-bg-white);
 }
-
-.historia-imagen {
-  flex: 1;
-}
-
-.historia-img-real {
-  width: 100%;
-  height: 500px;
-  object-fit: cover;
-  display: block;
-}
-
 
 /* ==========================================================================
    7. ANIMACIONES
@@ -380,7 +241,6 @@
   }
 }
 
-
 /* ==========================================================================
    8. RESPONSIVE DESIGN (MÓVILES Y TABLETS)
    ========================================================================== */
@@ -393,22 +253,7 @@
   .hero-subtitle {
     font-size: 1rem;
   }
-
-  .destacados-header {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 15px;
-  }
-
-  .historia-content {
-    flex-direction: column;
-  }
-
-  .historia-imagen {
-    width: 100%;
-  }
 }
-
 
 /* ==========================================================================
 9. SECCIÓN CARRUSEL DE PRODUCTOS (ESTILO FULL-BLEED)
@@ -465,7 +310,6 @@
   margin: 20px;
 }
 
-
 .pista-carrusel::-webkit-scrollbar {
   display: none;
 }
@@ -502,7 +346,6 @@
 .tarjeta-coleccion:last-child {
   margin-right: auto;
 }
-
 
 .tarjeta-coleccion,
 .contenedor-imagen-coleccion img {

@@ -17,6 +17,7 @@
   --color-bg-light: #fafafa;
   --color-bg-white: #ffffff;
   --color-danger: #ff4a4a;
+  --color-accent: #c9a962; /* dorado de marca */
 }
 
 * {
@@ -51,6 +52,18 @@ h3 {
   letter-spacing: 2px;
   color: var(--color-primary);
 }
+/* Animaciones compartidas (antes duplicadas con el mismo nombre en varias hojas;
+   la última en cargarse ganaba). Se conserva la versión que se veía en producción. */
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes slideUp {
+  from { transform: translateY(30px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
 /* Accesibilidad: usuarios con "reducir movimiento" activado en su sistema.
    Se detienen los bucles decorativos y el desplazamiento suave; las entradas
    breves (modales, toasts) se mantienen como respuesta visual. */
@@ -64,7 +77,6 @@ h3 {
   .scroll-indicador,
   .skeleton-title,
   .skeleton-subtitle,
-  .skeleton-pills,
   .skeleton-filter-btn,
   .skeleton-imagen,
   .skeleton-divider,
