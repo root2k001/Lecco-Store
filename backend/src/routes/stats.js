@@ -4,12 +4,22 @@ import { verifyToken, verifyAdmin } from '../middlewares/authMiddleware.js';
 
 const router = Router();
 
+// Perú no tiene horario de verano: siempre UTC-5
+const OFFSET_LIMA_MS = -5 * 60 * 60 * 1000;
+
+/**
+ * Medianoche de hoy en Lima, como instante UTC. El servidor (Render) corre en UTC: con
+ * setHours(0) "hoy" empezaba a las 19:00 de Lima del día anterior.
+ */
+export const inicioDelDiaLima = (ahora = new Date()) => {
+  const lima = new Date(ahora.getTime() + OFFSET_LIMA_MS);
+  return new Date(Date.UTC(lima.getUTCFullYear(), lima.getUTCMonth(), lima.getUTCDate()) - OFFSET_LIMA_MS);
+};
+
 // GET /api/stats — Métricas agregadas para el dashboard admin
 router.get('/', verifyToken, verifyAdmin, async (req, res) => {
   try {
-    // Fecha de inicio del día actual (00:00:00)
-    const hoy = new Date();
-    hoy.setHours(0, 0, 0, 0);
+    const hoy = inicioDelDiaLima();
 
     // Ejecutar todas las consultas en paralelo
     const [

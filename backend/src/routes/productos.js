@@ -203,29 +203,21 @@ router.put('/:id', verifyToken, verifyAdmin, async (req, res) => {
       return res.status(404).json({ error: 'Producto no encontrado' });
     }
 
-    const productoActualizado = await prisma.producto.update({
-      where: { id: id },
-      data
+    // Cambio y registro en el historial juntos: o se guardan ambos o ninguno
+    const productoActualizado = await prisma.$transaction(async (tx) => {
+      const actualizado = await tx.producto.update({ where: { id }, data });
+      const cambioStock = data.stock !== undefined && data.stock !== productoPrevio.stock;
+      await tx.historialCambios.create({
+        data: {
+          adminId: req.usuario.id,
+          accion: cambioStock ? 'Actualización de Stock' : 'Actualización de Producto',
+          detalle: cambioStock
+            ? `Producto "${actualizado.nombre}" (ID #${id}): stock modificado de ${productoPrevio.stock} a ${actualizado.stock}.`
+            : `Producto "${actualizado.nombre}" (ID #${id}) actualizado.`
+        }
+      });
+      return actualizado;
     });
-
-    // Registrar la acción del administrador en el historial
-    if (data.stock !== undefined && data.stock !== productoPrevio.stock) {
-      await prisma.historialCambios.create({
-        data: {
-          adminId: req.usuario.id,
-          accion: 'Actualización de Stock',
-          detalle: `Producto "${productoActualizado.nombre}" (ID #${id}): stock modificado de ${productoPrevio.stock} a ${productoActualizado.stock}.`
-        }
-      });
-    } else {
-      await prisma.historialCambios.create({
-        data: {
-          adminId: req.usuario.id,
-          accion: 'Actualización de Producto',
-          detalle: `Producto "${productoActualizado.nombre}" (ID #${id}) actualizado.`
-        }
-      });
-    }
 
     res.json(productoActualizado);
   } catch (error) {
@@ -246,17 +238,16 @@ router.delete('/:id', verifyToken, verifyAdmin, async (req, res) => {
       return res.status(404).json({ error: 'Producto no encontrado' });
     }
 
-    await prisma.producto.delete({
-      where: { id: id }
-    });
-
-    await prisma.historialCambios.create({
-      data: {
-        adminId: req.usuario.id,
-        accion: 'Eliminación de Producto',
-        detalle: `Producto "${producto.nombre}" (ID #${id}) eliminado del inventario.`
-      }
-    });
+    await prisma.$transaction([
+      prisma.producto.delete({ where: { id } }),
+      prisma.historialCambios.create({
+        data: {
+          adminId: req.usuario.id,
+          accion: 'Eliminación de Producto',
+          detalle: `Producto "${producto.nombre}" (ID #${id}) eliminado del inventario.`
+        }
+      })
+    ]);
 
     res.json({ message: 'Producto eliminado exitosamente' });
   } catch (error) {

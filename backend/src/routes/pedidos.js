@@ -316,29 +316,27 @@ router.put('/admin/estado/:id', verifyToken, verifyAdmin, async (req, res) => {
         where: { id },
         data: { estado }
       });
+
+      // Registrar en el historial dentro de la misma transacción
+      let detalleHistorial = `Pedido #${id} del cliente "${pedidoPrevio.usuario?.nombre || 'Invitado'}": estado modificado de "${pedidoPrevio.estado}" a "${estado}".`;
+      if (estado === 'cancelado' && motivo) {
+        detalleHistorial += ` Motivo: ${motivo}`;
+      }
+      await tx.historialCambios.create({
+        data: {
+          adminId: req.usuario.id,
+          accion: estado === 'cancelado' ? 'Cancelación de Pedido' : 'Cambio de Estado de Pedido',
+          detalle: detalleHistorial
+        }
+      });
     });
 
-    // Obtenemos el pedido actualizado de la bd o asumimos sus valores previos para continuar
     const pedidoActualizado = { ...pedidoPrevio, estado };
 
     // Cancelar o reactivar cambia el gasto del cliente: se actualiza en Brevo
     if ((pedidoPrevio.estado === 'cancelado') !== (estado === 'cancelado')) {
       sincronizarCliente(pedidoPrevio.usuarioId);
     }
-    // Preparar el detalle del historial
-    let detalleHistorial = `Pedido #${id} del cliente "${pedidoPrevio.usuario?.nombre || 'Invitado'}": estado modificado de "${pedidoPrevio.estado}" a "${estado}".`;
-    if (estado === 'cancelado' && motivo) {
-      detalleHistorial += ` Motivo: ${motivo}`;
-    }
-
-    // Registrar en el historial
-    await prisma.historialCambios.create({
-      data: {
-        adminId: req.usuario.id,
-        accion: estado === 'cancelado' ? 'Cancelación de Pedido' : 'Cambio de Estado de Pedido',
-        detalle: detalleHistorial
-      }
-    });
 
     // ─── Enviar email de notificación al cliente con Resend ───────────────────
     if (pedidoPrevio.usuario?.email) {

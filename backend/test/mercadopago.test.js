@@ -191,7 +191,7 @@ describe('Flujo de pago con Mercado Pago', { skip: !urlSegura && 'define TEST_DA
     await prisma.$executeRawUnsafe(
       'TRUNCATE "Campana","ItemPedido","Pedido","HistorialCambios","RefreshToken","PasswordResetToken","MensajeContacto","Producto","Usuario" RESTART IDENTITY CASCADE'
     );
-    productoId = (await prisma.producto.create({ data: { nombre: 'Gafa MP', precio: '50.00', stock: 10, genero: 'unisex' } })).id;
+    productoId = (await prisma.producto.create({ data: { nombre: 'Gafa MP', precio: '50.00', stock: 50, genero: 'unisex' } })).id;
 
     server = app.listen(0);
     await new Promise(r => server.once('listening', r));
