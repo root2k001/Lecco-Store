@@ -17,6 +17,10 @@ import campanasRoutes from './routes/campanas.js';
 
 const app = express();
 
+// Render (y cualquier proxy delante) pone la IP real en X-Forwarded-For: necesario para
+// que express-rate-limit limite por cliente y no por la IP del proxy
+app.set('trust proxy', 1);
+
 // Middlewares
 app.use(helmet()); // Headers de seguridad HTTP
 app.use(cookieParser()); // Parseo de cookies
@@ -67,16 +71,23 @@ app.get('/api/health', (req, res) => {
   res.json({ status: 'ok', message: 'Lecco API funcionando' });
 });
 
+// Rutas inexistentes: JSON en vez de la página HTML por defecto de Express
+app.use((req, res) => {
+  res.status(404).json({ error: 'Ruta no encontrada' });
+});
+
 // Envía a Sentry los errores no manejados (5xx) antes del manejador propio
 Sentry.setupExpressErrorHandler(app);
 
 // Middleware global de errores
-app.use((err, req, res, next) => {
-  console.error('Error no manejado:', err);
-  res.status(err.status || 500).json({
-    error: process.env.NODE_ENV === 'production'
-      ? 'Error interno del servidor'
-      : err.message
+app.use((err, req, res, next) => { // eslint-disable-line no-unused-vars
+  const status = err.status || err.statusCode || 500;
+  // Errores del cliente (p. ej. JSON mal formado → 400) no son fallos del servidor
+  if (status >= 500) console.error('Error no manejado:', err);
+  res.status(status).json({
+    error: status < 500
+      ? (err.expose ? err.message : 'Petición inválida')
+      : process.env.NODE_ENV === 'production' ? 'Error interno del servidor' : err.message
   });
 });
 

@@ -2,16 +2,9 @@ import dns from 'dns';
 // Render no soporta IPv6 saliente — forzamos IPv4 para SMTP y otras conexiones externas
 dns.setDefaultResultOrder('ipv4first');
 
-
-import dotenv from 'dotenv';
-
-
-dotenv.config();
-
+import 'dotenv/config';
 import app from './src/app.js';
-
-
-
+import prisma from './src/prisma.js';
 
 const PORT = Number(process.env.PORT) || 3000;
 const HOST = process.env.HOST || '0.0.0.0';
@@ -27,9 +20,21 @@ if (missingVars.length > 0) {
   }
 }
 
-app.set('trust proxy', 1);
-
-app.listen(PORT, HOST, () => {
+const server = app.listen(PORT, HOST, () => {
   const displayHost = HOST === '0.0.0.0' ? 'localhost' : HOST;
   console.log(` Servidor corriendo en http://${displayHost}:${PORT} (Escuchando en ${HOST}:${PORT})`);
 });
+
+// Apagado ordenado: Render envía SIGTERM en cada deploy. Se dejan terminar las peticiones
+// en curso (p. ej. un webhook de pago) y se cierran las conexiones a la base de datos.
+const apagar = (senal) => {
+  console.log(`[Servidor] ${senal} recibido: cerrando...`);
+  server.close(async () => {
+    await prisma.$disconnect().catch(() => {});
+    process.exit(0);
+  });
+  // Si algo queda colgado, no bloquear el deploy
+  setTimeout(() => process.exit(1), 10_000).unref();
+};
+process.on('SIGTERM', () => apagar('SIGTERM'));
+process.on('SIGINT', () => apagar('SIGINT'));

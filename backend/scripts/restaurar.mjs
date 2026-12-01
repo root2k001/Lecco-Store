@@ -4,7 +4,12 @@ import dotenv from 'dotenv';
 dotenv.config();
 
 // Origen: Neon DB (remota)
-const neonUrl = process.env.URL_RESPALDO || process.env.NEON_DATABASE_URL || 'postgresql://neondb_owner:npg_0NJLKdn1IzUB@ep-polished-rice-aqe5aa77-pooler.c-8.us-east-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require';
+// Nunca escribir credenciales aquí: se leen solo del entorno (.env local)
+const neonUrl = process.env.URL_RESPALDO || process.env.NEON_DATABASE_URL;
+if (!neonUrl) {
+  console.error('Define URL_RESPALDO (o NEON_DATABASE_URL) con la URL de la base de datos de origen.');
+  process.exit(1);
+}
 
 // Destino: PostgreSQL local de Docker (db:5432 en contenedor o localhost:5432 desde host)
 const destinoUrl = process.env.URL_PRODUCTION || process.env.DATABASE_URL || 'postgresql://postgres:postgres@localhost:5432/leccostore?schema=public';

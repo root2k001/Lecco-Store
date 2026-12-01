@@ -36,6 +36,31 @@ const cookieOptions = {
   sameSite: 'strict', // Protege contra ataques CSRF
 };
 
+const SALT_ROUNDS = 10;
+const ACCESS_TOKEN_MS = 15 * 60 * 1000;            // 15 minutos
+const REFRESH_TOKEN_MS = 7 * 24 * 60 * 60 * 1000;  // 7 días
+const RUTA_REFRESH = '/api/usuarios/refresh';
+
+// Hash de relleno: si el email no existe se compara igual, para que el tiempo de respuesta
+// no revele qué correos están registrados
+const HASH_RELLENO = bcrypt.hashSync('lecco-relleno', SALT_ROUNDS);
+
+// Email único: la carrera entre dos registros simultáneos la resuelve la BD (P2002)
+const EMAIL_DUPLICADO = 'P2002';
+
+const firmarAccessToken = (usuario) =>
+  jwt.sign({ id: usuario.id, rol: usuario.rol }, process.env.JWT_SECRET, { expiresIn: '15m', algorithm: 'HS256' });
+
+const enviarCookiesSesion = (res, accessToken, refreshToken) => {
+  res.cookie('accessToken', accessToken, { ...cookieOptions, maxAge: ACCESS_TOKEN_MS });
+  res.cookie('refreshToken', refreshToken, { ...cookieOptions, maxAge: REFRESH_TOKEN_MS, path: RUTA_REFRESH });
+};
+
+const borrarCookiesSesion = (res) => {
+  res.clearCookie('accessToken', cookieOptions);
+  res.clearCookie('refreshToken', { ...cookieOptions, path: RUTA_REFRESH });
+};
+
 // Registro de usuario
 router.post('/registro', registroLimiter, async (req, res) => {
   try {
@@ -57,8 +82,7 @@ router.post('/registro', registroLimiter, async (req, res) => {
     }
 
     // 3. Encriptar la contraseña (seguridad)
-    const saltRounds = 10;
-    const passwordEncriptada = await bcrypt.hash(password, saltRounds);
+    const passwordEncriptada = await bcrypt.hash(password, SALT_ROUNDS);
 
     // 4. Guardar en la base de datos
     const nuevoUsuario = await prisma.usuario.create({
@@ -87,6 +111,9 @@ router.post('/registro', registroLimiter, async (req, res) => {
       usuario: { id: nuevoUsuario.id, nombre: nuevoUsuario.nombre, email: nuevoUsuario.email, rol: nuevoUsuario.rol, aceptaMarketing: nuevoUsuario.aceptaMarketing }
     });
   } catch (error) {
+    if (error.code === EMAIL_DUPLICADO) {
+      return res.status(400).json({ error: 'El correo electrónico ya está registrado' });
+    }
     console.error(error);
     res.status(500).json({ error: 'Hubo un error al registrar el usuario' });
   }
@@ -104,36 +131,30 @@ router.post('/login', loginLimiter, async (req, res) => {
 
     const usuario = await prisma.usuario.findUnique({ where: { email } });
 
-    if (!usuario) {
-      return res.status(401).json({ error: 'Usuario o contraseña incorrectos' }); // Mensaje ambiguo por seguridad
-    }
-
-    const passwordValida = await bcrypt.compare(password, usuario.password);
-    if (!passwordValida) {
+    // Se compara siempre (con un hash de relleno si no existe el usuario) y el mensaje es ambiguo
+    const passwordValida = await bcrypt.compare(password, usuario?.password ?? HASH_RELLENO);
+    if (!usuario || !passwordValida) {
       return res.status(401).json({ error: 'Usuario o contraseña incorrectos' });
     }
 
-    // Generar Access Token (vida corta: 15 minutos)
-    const accessToken = jwt.sign(
-      { id: usuario.id, rol: usuario.rol },
-      process.env.JWT_SECRET,
-      { expiresIn: '15m' }
-    );
-
-    // Generar Refresh Token UUID y guardar en BD
+    // Access Token de vida corta y Refresh Token (UUID) guardado en BD
+    const accessToken = firmarAccessToken(usuario);
     const refreshTokenId = crypto.randomUUID();
 
-    await prisma.refreshToken.create({
-      data: {
-        token: refreshTokenId,
-        usuarioId: usuario.id,
-        expiraEn: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000) // 7 días
-      }
-    });
+    await prisma.$transaction([
+      // Limpieza: las sesiones caducadas del usuario ya no sirven
+      prisma.refreshToken.deleteMany({ where: { usuarioId: usuario.id, expiraEn: { lt: new Date() } } }),
+      prisma.refreshToken.create({
+        data: {
+          token: refreshTokenId,
+          usuarioId: usuario.id,
+          expiraEn: new Date(Date.now() + REFRESH_TOKEN_MS)
+        }
+      })
+    ]);
 
     // Enviar tokens como HttpOnly cookies
-    res.cookie('accessToken', accessToken, { ...cookieOptions, maxAge: 15 * 60 * 1000 });
-    res.cookie('refreshToken', refreshTokenId, { ...cookieOptions, maxAge: 7 * 24 * 60 * 60 * 1000, path: '/api/usuarios/refresh' });
+    enviarCookiesSesion(res, accessToken, refreshTokenId);
 
     res.json({
       message: 'Inicio de sesión exitoso',
@@ -145,7 +166,6 @@ router.post('/login', loginLimiter, async (req, res) => {
   }
 });
 
-// Refrescar token
 // Refrescar token
 router.post('/refresh', async (req, res) => {
   const { refreshToken } = req.cookies;
@@ -161,25 +181,18 @@ router.post('/refresh', async (req, res) => {
     });
 
     if (!storedToken) {
-      res.clearCookie('accessToken');
-      res.clearCookie('refreshToken', { path: '/api/usuarios/refresh' });
+      borrarCookiesSesion(res);
       return res.status(403).json({ error: 'Refresh token inválido' });
     }
 
     if (new Date() > storedToken.expiraEn) {
       await prisma.refreshToken.deleteMany({ where: { id: storedToken.id } });
-      res.clearCookie('accessToken');
-      res.clearCookie('refreshToken', { path: '/api/usuarios/refresh' });
+      borrarCookiesSesion(res);
       return res.status(403).json({ error: 'Refresh token expirado' });
     }
 
     // Generar nuevos tokens (Rotación)
-    const newAccessToken = jwt.sign(
-      { id: storedToken.usuario.id, rol: storedToken.usuario.rol },
-      process.env.JWT_SECRET,
-      { expiresIn: '15m' }
-    );
-
+    const newAccessToken = firmarAccessToken(storedToken.usuario);
     const newRefreshTokenId = crypto.randomUUID();
 
     // Actualizar en la base de datos de forma segura sin lanzar P2025
@@ -189,13 +202,12 @@ router.post('/refresh', async (req, res) => {
         data: {
           token: newRefreshTokenId,
           usuarioId: storedToken.usuarioId,
-          expiraEn: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
+          expiraEn: new Date(Date.now() + REFRESH_TOKEN_MS)
         }
       })
     ]);
 
-    res.cookie('accessToken', newAccessToken, { ...cookieOptions, maxAge: 15 * 60 * 1000 });
-    res.cookie('refreshToken', newRefreshTokenId, { ...cookieOptions, maxAge: 7 * 24 * 60 * 60 * 1000, path: '/api/usuarios/refresh' });
+    enviarCookiesSesion(res, newAccessToken, newRefreshTokenId);
 
     res.json({ message: 'Token renovado exitosamente' });
   } catch (error) {
@@ -236,8 +248,7 @@ router.post('/logout', async (req, res) => {
     }
   }
 
-  res.clearCookie('accessToken');
-  res.clearCookie('refreshToken', { path: '/api/usuarios/refresh' });
+  borrarCookiesSesion(res);
   res.json({ message: 'Sesión cerrada exitosamente' });
 });
 
@@ -264,8 +275,7 @@ router.put('/perfil', verifyToken, async (req, res) => {
     if (email) dataToUpdate.email = email;
 
     if (password) {
-      const saltRounds = 10;
-      dataToUpdate.password = await bcrypt.hash(password, saltRounds);
+      dataToUpdate.password = await bcrypt.hash(password, SALT_ROUNDS);
     }
 
     if (email) {
@@ -300,6 +310,9 @@ router.put('/perfil', verifyToken, async (req, res) => {
       }
     });
   } catch (error) {
+    if (error.code === EMAIL_DUPLICADO) {
+      return res.status(400).json({ error: 'El correo electrónico ya está en uso por otra cuenta' });
+    }
     console.error('Error actualizando perfil:', error);
     res.status(500).json({ error: 'Hubo un error al actualizar el perfil' });
   }
