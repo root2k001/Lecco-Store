@@ -15,7 +15,9 @@ export const crearPedidoSchema = z.object({
   // utm_campaign con el que llegó el cliente (ej. desde un correo de Brevo). Si no es válido, se ignora.
   origenCampana: z.string().trim().toLowerCase().max(60).regex(SLUG_REGEX).optional().nullable().catch(null),
   // Cómo se paga: coordinando por WhatsApp (por defecto) o con Mercado Pago
-  metodoPago: z.enum(['whatsapp', 'mercadopago'], { message: 'Método de pago no válido.' }).default('whatsapp')
+  metodoPago: z.enum(['whatsapp', 'mercadopago'], { message: 'Método de pago no válido.' }).default('whatsapp'),
+  // Cupón de descuento (opcional): se valida y se calcula en el servidor
+  cupon: z.string().trim().toUpperCase().max(30).optional().nullable().or(z.literal(''))
 });
 
 // Retorno desde Mercado Pago: el id del pago se consulta en MP, nunca se confía en el estado del cliente

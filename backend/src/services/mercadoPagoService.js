@@ -67,6 +67,39 @@ const llamarApi = async (metodo, ruta, { body, idempotencia } = {}) => {
   return data;
 };
 
+const imagenSegura = (url) => (typeof url === 'string' && url.startsWith('https://') ? { picture_url: url } : {});
+
+/**
+ * Líneas de la preferencia. Sin descuento: una por producto (mejor para el antifraude).
+ * Con cupón: MP no admite precios negativos, así que se envía una sola línea por el total
+ * ya descontado (lo cobrado coincide siempre con pedido.total) y el detalle va en la descripción.
+ */
+const itemsPreferencia = (pedido, lineas) => {
+  if (Number(pedido.descuento ?? 0) > 0) {
+    const detalle = lineas.map(l => `${l.cantidad} x ${l.nombre}`).join(', ');
+    return [{
+      id: `pedido-${pedido.id}`,
+      title: `Pedido #${pedido.id} - Lecco Store`.slice(0, 250),
+      description: `${detalle} (cupón ${pedido.cuponCodigo})`.slice(0, 250),
+      quantity: 1,
+      unit_price: Number(pedido.total),
+      currency_id: MONEDA,
+      category_id: CATEGORIA_MP,
+      ...imagenSegura(lineas[0]?.imagen)
+    }];
+  }
+  return lineas.map(l => ({
+    id: String(l.productoId),
+    title: String(l.nombre).slice(0, 250),
+    quantity: l.cantidad,
+    unit_price: Number(l.precioUnit),
+    currency_id: MONEDA,
+    category_id: CATEGORIA_MP,
+    ...(l.descripcion ? { description: String(l.descripcion).slice(0, 250) } : {}),
+    ...imagenSegura(l.imagen)
+  }));
+};
+
 /**
  * Construye el cuerpo de la preferencia. Los precios vienen SIEMPRE de la BD.
  * @param {{ id: number }} pedido
@@ -80,16 +113,7 @@ export const construirPreferencia = (pedido, lineas, ahora = new Date(), comprad
   const payer = construirPagador(pedido, comprador);
 
   const preferencia = {
-    items: lineas.map(l => ({
-      id: String(l.productoId),
-      title: String(l.nombre).slice(0, 250),
-      quantity: l.cantidad,
-      unit_price: Number(l.precioUnit),
-      currency_id: MONEDA,
-      category_id: CATEGORIA_MP,
-      ...(l.descripcion ? { description: String(l.descripcion).slice(0, 250) } : {}),
-      ...(typeof l.imagen === 'string' && l.imagen.startsWith('https://') ? { picture_url: l.imagen } : {})
-    })),
+    items: itemsPreferencia(pedido, lineas),
     ...(payer ? { payer } : {}),
     external_reference: String(pedido.id),
     metadata: { pedido_id: pedido.id },
