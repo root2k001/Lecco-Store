@@ -90,6 +90,16 @@
   font-size: 0.95rem;
 }
 
+.footer-info a {
+  color: #aaa;
+  text-decoration: none;
+  transition: color 0.3s;
+}
+
+.footer-info a:hover {
+  color: #c9a962;
+}
+
 .footer-social {
   display: flex;
   gap: 16px;
@@ -187,6 +197,30 @@
 
 .footer-newsletter-mensaje.exito { color: #86efac; }
 .footer-newsletter-mensaje.error { color: #fca5a5; }
+
+/* Casilla de consentimiento: anula el estilo de título de .footer-newsletter label */
+.footer-newsletter label.footer-newsletter-consentimiento {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 0.8rem;
+  color: #aaa;
+  letter-spacing: 0;
+  text-transform: none;
+  text-align: left;
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+.footer-newsletter-consentimiento input {
+  margin-top: 2px;
+  accent-color: #c9a962;
+  flex-shrink: 0;
+}
+
+.footer-newsletter-consentimiento a {
+  color: #c9a962;
+}
 
 .footer-newsletter-legal {
   font-size: 0.75rem;
