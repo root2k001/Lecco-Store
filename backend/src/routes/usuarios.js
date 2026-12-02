@@ -4,10 +4,10 @@ import jwt from 'jsonwebtoken';
 import prisma from '../prisma.js';
 import { verifyToken } from '../middlewares/authMiddleware.js';
 import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
-import { registroSchema, loginSchema, perfilSchema } from '../validators/auth.js';
+import { registroSchema, loginSchema, perfilSchema, olvidePasswordSchema, restablecerPasswordSchema } from '../validators/auth.js';
 import crypto from 'crypto';
-import { enviarEmail } from '../services/emailService.js';
-import { plantillaBienvenida } from '../services/emailTemplates.js';
+import { enviarEmail, urlFrontend } from '../services/emailService.js';
+import { plantillaBienvenida, plantillaRecuperarPassword } from '../services/emailTemplates.js';
 import { sincronizarContacto } from '../services/brevoService.js';
 
 const router = Router();
@@ -315,6 +315,84 @@ router.put('/perfil', verifyToken, async (req, res) => {
     }
     console.error('Error actualizando perfil:', error);
     res.status(500).json({ error: 'Hubo un error al actualizar el perfil' });
+  }
+});
+
+// --- Recuperar contraseña ---
+const RESET_MINUTOS = 60;
+const MENSAJE_OLVIDE = 'Si el correo está registrado, te enviamos un enlace para crear una nueva contraseña.';
+// En la BD solo se guarda el hash del token: una filtración de la tabla no permite usarlos
+const hashToken = (token) => crypto.createHash('sha256').update(token).digest('hex');
+
+const olvideLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: 5,
+  message: { error: 'Demasiadas solicitudes. Intenta de nuevo en 1 hora.' }
+});
+
+// Intentos de usar un enlace: más margen (errores al escribir la contraseña), pero limitado
+const restablecerLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  message: { error: 'Demasiados intentos. Intenta de nuevo más tarde.' }
+});
+
+// Pide el enlace. Responde siempre igual para no revelar qué correos están registrados.
+router.post('/olvide-password', olvideLimiter, async (req, res) => {
+  const result = olvidePasswordSchema.safeParse(req.body);
+  if (!result.success) {
+    return res.status(400).json({ error: result.error.issues[0]?.message || 'Datos inválidos' });
+  }
+  try {
+    const usuario = await prisma.usuario.findUnique({ where: { email: result.data.email } });
+    if (usuario) {
+      const token = crypto.randomBytes(32).toString('hex');
+      // Un solo enlace válido a la vez: los anteriores se invalidan
+      await prisma.$transaction([
+        prisma.passwordResetToken.deleteMany({ where: { usuarioId: usuario.id } }),
+        prisma.passwordResetToken.create({
+          data: { token: hashToken(token), usuarioId: usuario.id, expiraEn: new Date(Date.now() + RESET_MINUTOS * 60 * 1000) }
+        })
+      ]);
+      enviarEmail({
+        to: usuario.email,
+        subject: 'Restablece tu contraseña de Lecco Store',
+        html: plantillaRecuperarPassword({
+          nombre: usuario.nombre,
+          enlace: `${urlFrontend()}/restablecer-password?token=${token}`,
+          minutos: RESET_MINUTOS
+        })
+      });
+    }
+    res.json({ message: MENSAJE_OLVIDE });
+  } catch (error) {
+    console.error('Error en olvide-password:', error);
+    res.status(500).json({ error: 'No se pudo procesar la solicitud' });
+  }
+});
+
+// Crea la nueva contraseña con el enlace del correo (un solo uso). Cierra todas las sesiones.
+router.post('/restablecer-password', restablecerLimiter, async (req, res) => {
+  const result = restablecerPasswordSchema.safeParse(req.body);
+  if (!result.success) {
+    return res.status(400).json({ error: result.error.issues[0]?.message || 'Datos inválidos' });
+  }
+  try {
+    const registro = await prisma.passwordResetToken.findUnique({ where: { token: hashToken(result.data.token) } });
+    if (!registro || registro.expiraEn < new Date()) {
+      if (registro) await prisma.passwordResetToken.deleteMany({ where: { id: registro.id } });
+      return res.status(400).json({ error: 'El enlace no es válido o ha caducado. Solicita uno nuevo.' });
+    }
+    const password = await bcrypt.hash(result.data.password, SALT_ROUNDS);
+    await prisma.$transaction([
+      prisma.usuario.update({ where: { id: registro.usuarioId }, data: { password } }),
+      prisma.passwordResetToken.deleteMany({ where: { usuarioId: registro.usuarioId } }),
+      prisma.refreshToken.deleteMany({ where: { usuarioId: registro.usuarioId } })
+    ]);
+    res.json({ message: 'Contraseña actualizada. Ya puedes iniciar sesión.' });
+  } catch (error) {
+    console.error('Error en restablecer-password:', error);
+    res.status(500).json({ error: 'No se pudo restablecer la contraseña' });
   }
 });
 

@@ -19,3 +19,12 @@ export const perfilSchema = z.object({
   password: z.string().min(8, 'La contraseña debe tener al menos 8 caracteres.').optional().or(z.literal('')),
   aceptaMarketing: z.boolean().optional()
 });
+
+export const olvidePasswordSchema = z.object({
+  email: z.string().trim().toLowerCase().email('El formato del correo electrónico no es válido.')
+});
+
+export const restablecerPasswordSchema = z.object({
+  token: z.string().regex(/^[a-f0-9]{64}$/, 'El enlace no es válido.'),
+  password: z.string().min(8, 'La contraseña debe tener al menos 8 caracteres.')
+});

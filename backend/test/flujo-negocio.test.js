@@ -358,5 +358,39 @@ describe('Flujo de negocio Lecco Store', { skip: !urlSegura }, () => {
       assert.equal(b.status, 401);
       assert.equal(a.data.error, b.data.error);
     });
+    it('recuperar contraseña: respuesta neutra, enlace de un solo uso y cierre de sesiones', async () => {
+      const crypto = (await import('node:crypto')).default;
+      const bcrypt = (await import('bcrypt')).default;
+      const hash = (t) => crypto.createHash('sha256').update(t).digest('hex');
+      const u = await prisma.usuario.create({ data: { nombre: 'Olvido', email: 'olvido@test.local', password: await bcrypt.hash('Antigua123', 4) } });
+      const sesion = await login('olvido@test.local', 'Antigua123');
+
+      // Correo registrado e inexistente reciben la misma respuesta; solo el registrado genera token
+      const a = await pedir('POST', '/api/usuarios/olvide-password', { body: { email: 'olvido@test.local' } });
+      const b = await pedir('POST', '/api/usuarios/olvide-password', { body: { email: 'nadie@test.local' } });
+      assert.equal(a.status, 200);
+      assert.deepEqual(a.data, b.data);
+      assert.equal(await prisma.passwordResetToken.count({ where: { usuarioId: u.id } }), 1);
+
+      // Token conocido (en la BD solo se guarda su hash)
+      const token = crypto.randomBytes(32).toString('hex');
+      await prisma.passwordResetToken.deleteMany({ where: { usuarioId: u.id } });
+      await prisma.passwordResetToken.create({ data: { token: hash(token), usuarioId: u.id, expiraEn: new Date(Date.now() + 60000) } });
+
+      assert.equal((await pedir('POST', '/api/usuarios/restablecer-password', { body: { token, password: 'corta' } })).status, 400);
+      const ok = await pedir('POST', '/api/usuarios/restablecer-password', { body: { token, password: 'Nueva12345' } });
+      assert.equal(ok.status, 200);
+      // Un solo uso, la contraseña antigua deja de valer y las sesiones abiertas se cierran
+      assert.equal((await pedir('POST', '/api/usuarios/restablecer-password', { body: { token, password: 'Otra123456' } })).status, 400);
+      assert.equal((await pedir('POST', '/api/usuarios/login', { body: { email: 'olvido@test.local', password: 'Antigua123' } })).status, 401);
+      await login('olvido@test.local', 'Nueva12345');
+      const refresh = sesion.split('; ').find(c => c.startsWith('refreshToken='));
+      assert.equal(await prisma.refreshToken.count({ where: { token: refresh.split('=')[1] } }), 0);
+
+      // Un enlace caducado no sirve
+      const viejo = crypto.randomBytes(32).toString('hex');
+      await prisma.passwordResetToken.create({ data: { token: hash(viejo), usuarioId: u.id, expiraEn: new Date(Date.now() - 1000) } });
+      assert.equal((await pedir('POST', '/api/usuarios/restablecer-password', { body: { token: viejo, password: 'Nueva12345' } })).status, 400);
+    });
   });
 });
