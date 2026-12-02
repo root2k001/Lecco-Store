@@ -127,6 +127,14 @@ describe('Flujo de negocio Lecco Store', { skip: !urlSegura }, () => {
       assert.deepEqual(data.productos.map(p => p.id), [ids.coleccion]);
     });
 
+    it('?q= busca en nombre y color sin distinguir mayúsculas; menos de 2 letras no filtra', async () => {
+      const nombres = async (q) => (await pedir('GET', `/api/productos?q=${encodeURIComponent(q)}`)).data.productos.map(p => p.nombre);
+      assert.deepEqual(await nombres('oferta'), ['Gafa Oferta']);
+      assert.deepEqual(await nombres('NEGRO'), ['Gafa Oferta']);
+      assert.deepEqual(await nombres('no-existe-xyz'), []);
+      assert.equal((await nombres('g')).length, 4);
+    });
+
     it('ordena por precio de menor a mayor', async () => {
       const { data } = await pedir('GET', '/api/productos?orden=menor_mayor');
       const precios = data.productos.map(p => Number(p.precio));

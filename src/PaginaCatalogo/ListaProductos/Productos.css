@@ -707,3 +707,29 @@
 .btn-favorito.activo .bookmark-icono {
     fill: currentColor;
 }
+/* Buscador del catálogo */
+.buscador-catalogo {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-right: auto;
+    width: min(320px, 100%);
+    border-bottom: 1px solid #cfcfcf;
+    padding: 6px 2px;
+    color: #666;
+}
+
+.buscador-catalogo input {
+    flex: 1;
+    min-width: 0;
+    border: none;
+    outline: none;
+    background: transparent;
+    font: inherit;
+    font-size: 0.95rem;
+    color: #111;
+}
+
+.buscador-catalogo:focus-within {
+    border-bottom-color: #111;
+}

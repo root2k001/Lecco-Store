@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { imagenOptimizada, ANCHO } from '../../lib/imagenOptimizada.js';
 import Link from 'next/link';
 import { useQuery, keepPreviousData } from '@tanstack/react-query';
@@ -78,6 +78,37 @@ const ProductosList = ({
     const [pagina, setPagina] = useState(1);
     // ───────────────────────────────────────────────────────────────────────────
 
+    // Buscador: el texto se aplica 350 ms después de dejar de escribir y se refleja en ?q=
+    const [textoBusqueda, setTextoBusqueda] = useState('');
+    const [busqueda, setBusqueda] = useState('');
+
+    useEffect(() => {
+        // Búsqueda compartida por enlace (/Lentes?q=aviador): se lee tras montar, fuera del render,
+        // para no romper la hidratación ni el pre-renderizado (useSearchParams lo haría solo cliente)
+        const id = setTimeout(() => {
+            const inicial = new URLSearchParams(window.location.search).get('q')?.trim();
+            if (inicial) {
+                setTextoBusqueda(inicial);
+                setBusqueda(inicial);
+            }
+        }, 0);
+        return () => clearTimeout(id);
+    }, []);
+
+    useEffect(() => {
+        const termino = textoBusqueda.trim();
+        const nueva = termino.length >= 2 ? termino : '';
+        if (nueva === busqueda) return;
+        const id = setTimeout(() => {
+            setBusqueda(nueva);
+            setPagina(1);
+            const url = new URL(window.location.href);
+            if (nueva) url.searchParams.set('q', nueva); else url.searchParams.delete('q');
+            window.history.replaceState(window.history.state, '', url);
+        }, 350);
+        return () => clearTimeout(id);
+    }, [textoBusqueda, busqueda]);
+
     const { agregarAlCarrito } = useCarrito();
     const { toggleFavorito, esFavorito } = useFavoritos();
 
@@ -95,8 +126,8 @@ const ProductosList = ({
         isPending: loading,
         error: errorQuery
     } = useQuery({
-        queryKey: claveProductos({ pagina, orden, colorSeleccionado, sale, campana }),
-        queryFn: () => obtenerProductos({ pagina, orden, colorSeleccionado, sale, campana }),
+        queryKey: claveProductos({ pagina, orden, colorSeleccionado, sale, campana, busqueda }),
+        queryFn: () => obtenerProductos({ pagina, orden, colorSeleccionado, sale, campana, busqueda }),
         placeholderData: keepPreviousData,
         staleTime: 60 * 1000
     });
@@ -204,6 +235,20 @@ const ProductosList = ({
                     </div>
 
                     <div className="filtro-barra-horizontal">
+                        <div className="buscador-catalogo" role="search">
+                            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                                <circle cx="11" cy="11" r="7" />
+                                <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                            </svg>
+                            <input
+                                type="search"
+                                placeholder="Buscar lentes..."
+                                aria-label="Buscar productos"
+                                value={textoBusqueda}
+                                maxLength={60}
+                                onChange={(e) => setTextoBusqueda(e.target.value)}
+                            />
+                        </div>
                         <button
                             className={`filtro-toggle-btn ${mostrarFiltrosMenu ? 'activo' : ''}`}
                             onClick={() => setMostrarFiltrosMenu(!mostrarFiltrosMenu)}
@@ -290,12 +335,16 @@ const ProductosList = ({
                         {productos.length === 0 ? (
                             <div className="no-resultados">
                                 <span>🔍</span>
-                                <p>No se encontraron productos con el color seleccionado</p>
+                                <p>
+                                    {busqueda
+                                        ? `No se encontraron productos para “${busqueda}”`
+                                        : 'No se encontraron productos con el color seleccionado'}
+                                </p>
                                 <button
                                     className="btn-limpiar-filtros"
-                                    onClick={() => { setColorSeleccionado(null); setPagina(1); }}
+                                    onClick={() => { setColorSeleccionado(null); setTextoBusqueda(''); setPagina(1); }}
                                 >
-                                    Ver todos los colores
+                                    {busqueda ? 'Ver todos los productos' : 'Ver todos los colores'}
                                 </button>
                             </div>
                         ) : (
