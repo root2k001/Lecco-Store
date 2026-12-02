@@ -4,9 +4,10 @@ import { mapearProducto } from './mapearProducto.js';
 
 export const ITEMS_POR_PAGINA = 16;
 
-// React Query cachea por queryKey: el servidor precarga con la misma clave que usa el cliente
-export const claveProductos = ({ pagina, orden, colorSeleccionado, sale, campana }) =>
-    ['productos', { pagina, orden, colorSeleccionado, sale, campana }];
+// React Query cachea por queryKey: el servidor precarga con la misma clave que usa el cliente.
+// busqueda vacía = undefined, que no entra en el hash de la clave (coincide con la precarga).
+export const claveProductos = ({ pagina, orden, colorSeleccionado, sale, campana, busqueda }) =>
+    ['productos', { pagina, orden, colorSeleccionado, sale, campana, busqueda: busqueda || undefined }];
 
 export const CLAVE_COLORES = ['productos', 'colores'];
 
@@ -16,7 +17,7 @@ export const obtenerColores = async (base = '') => {
     return res.json();
 };
 
-export const obtenerProductos = async ({ pagina, orden, colorSeleccionado, sale, campana }, base = '') => {
+export const obtenerProductos = async ({ pagina, orden, colorSeleccionado, sale, campana, busqueda }, base = '') => {
     const params = new URLSearchParams({
         page: String(pagina),
         limit: String(ITEMS_POR_PAGINA),
@@ -30,6 +31,11 @@ export const obtenerProductos = async ({ pagina, orden, colorSeleccionado, sale,
     // En la pestaña /Sale solo se piden productos en oferta
     if (sale) {
         params.append('sale', 'true');
+    }
+
+    // Buscador del catálogo (nombre, descripción o color)
+    if (busqueda) {
+        params.append('q', busqueda);
     }
 
     // En /campanas/:slug solo se piden los productos de esa campaña

@@ -437,3 +437,56 @@
     border-color: #111;
     color: #fff;
 }
+
+/* Cupón de descuento */
+.carrito-resumen-item.descuento {
+  color: #27ae60;
+}
+
+.cupon-quitar {
+  margin-left: 6px;
+  border: none;
+  background: none;
+  color: #999;
+  cursor: pointer;
+  font-size: 1rem;
+  line-height: 1;
+}
+
+.cupon-quitar:hover {
+  color: #111;
+}
+
+.cupon-form {
+  display: flex;
+  gap: 8px;
+  margin: 20px 0 4px;
+}
+
+.cupon-form input {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  font: inherit;
+  font-size: 0.85rem;
+  letter-spacing: 1px;
+}
+
+.cupon-form button {
+  padding: 10px 16px;
+  border: 1px solid #111;
+  border-radius: 4px;
+  background: #fff;
+  color: #111;
+  font-size: 0.8rem;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.cupon-form button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}

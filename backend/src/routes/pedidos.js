@@ -10,6 +10,8 @@ import { enviarEmail } from '../services/emailService.js';
 import { plantillaEstadoPedido } from '../services/emailTemplates.js';
 import rateLimit from 'express-rate-limit';
 import { notificarPedidoCreado, sincronizarCliente } from '../services/clientesMarketing.js';
+import { enviarConfirmacionPedido } from '../services/correosPedido.js';
+import { aplicarCupon } from '../services/cupones.js';
 
 const { Prisma } = pkg;
 
@@ -59,7 +61,7 @@ router.post('/', crearPedidoLimiter, optionalToken, async (req, res) => {
   if (!validacion.success) {
     return res.status(400).json({ error: validacion.error.issues[0]?.message || 'Datos de pedido inválidos' });
   }
-  const { items, direccion, ciudad, codigoPostal, telefono, origenCampana, metodoPago } = validacion.data;
+  const { items, direccion, ciudad, codigoPostal, telefono, origenCampana, metodoPago, cupon } = validacion.data;
   // 'items' debe ser un arreglo: [{ productoId: 1, cantidad: 2 }]
   // El precio y total se calculan desde la base de datos (NUNCA del frontend)
 
@@ -122,9 +124,20 @@ router.post('/', crearPedidoLimiter, optionalToken, async (req, res) => {
         }
       }
 
-      // 5. Crear el pedido con el total calculado por el servidor
+      // 5. Cupón: descuento calculado aquí con los precios de la BD (nunca el del cliente)
+      let descuento = new Prisma.Decimal(0);
+      let cuponCodigo = null;
+      if (cupon) {
+        const aplicado = await aplicarCupon(tx, cupon, totalCalculado);
+        descuento = aplicado.descuento;
+        cuponCodigo = aplicado.cupon.codigo;
+      }
+
+      // 6. Crear el pedido con el total calculado por el servidor
       const pedidoData = {
-        total: totalCalculado,
+        total: totalCalculado.sub(descuento),
+        descuento,
+        cuponCodigo,
         direccion,
         ciudad,
         codigoPostal,
@@ -178,6 +191,8 @@ router.post('/', crearPedidoLimiter, optionalToken, async (req, res) => {
 
     // Brevo (fire-and-forget, después de responder): estadísticas del cliente y evento post-compra
     notificarPedidoCreado(nuevoPedido);
+    // Confirmación por correo: WhatsApp al crearlo; Mercado Pago cuando se apruebe el pago
+    if (nuevoPedido.metodoPago !== 'mercadopago') enviarConfirmacionPedido(nuevoPedido.id);
   } catch (error) {
     console.error('Error creando pedido:', error);
 

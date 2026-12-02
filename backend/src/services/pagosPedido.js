@@ -1,6 +1,7 @@
 import * as Sentry from '@sentry/node';
 import prisma from '../prisma.js';
 import { obtenerPago, mapearEstadoPago } from './mercadoPagoService.js';
+import { enviarConfirmacionPedido } from './correosPedido.js';
 
 /**
  * Sincroniza un pago de Mercado Pago con su pedido. Idempotente: se puede
@@ -36,6 +37,14 @@ export const sincronizarPagoMercadoPago = async (pagoId) => {
     }
   }
 
+  // Pago aprobado de un pedido ya cancelado (p. ej. por checkout caducado): su stock se
+  // devolvió, así que no pasa a preparación; queda en revisión para el admin.
+  if (estadoPago === 'aprobado' && pedido.estado === 'cancelado') {
+    console.error(`[MercadoPago] Pago ${idPago} aprobado para el pedido #${pedidoId}, que está cancelado.`);
+    Sentry.captureMessage('Pago aprobado de un pedido cancelado', { level: 'error', extra: { pedidoId, pagoId: idPago } });
+    estadoPago = 'revision';
+  }
+
   // Motivo que da MP (cc_rejected_high_risk, cc_rejected_insufficient_amount, accredited...)
   const detalle = pago.status_detail ? String(pago.status_detail).slice(0, 80) : null;
 
@@ -44,7 +53,12 @@ export const sincronizarPagoMercadoPago = async (pagoId) => {
   if (estadoPago === 'aprobado' && pedido.estado === 'pendiente') data.estado = 'procesando';
 
   const cambio = data.estadoPago !== pedido.estadoPago || idPago !== pedido.mpPagoId || detalle !== pedido.mpDetalleEstado;
-  if (cambio || data.estado) {
+  if (estadoPago === 'aprobado' && pedido.estadoPago !== 'aprobado') {
+    // Primera aprobación: update condicionado para que, si el webhook y la página de retorno
+    // llegan a la vez, solo uno confirme el pedido por correo (fire-and-forget)
+    const { count } = await prisma.pedido.updateMany({ where: { id: pedidoId, estadoPago: { not: 'aprobado' } }, data });
+    if (count === 1) enviarConfirmacionPedido(pedidoId, { pagado: true });
+  } else if (cambio || data.estado) {
     await prisma.pedido.update({ where: { id: pedidoId }, data });
   }
 

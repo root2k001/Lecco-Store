@@ -2,6 +2,7 @@
 'use client'
 
 import './principal.css'
+import { imagenOptimizada, ANCHO } from '../../lib/imagenOptimizada.js'
 import Link from 'next/link'
 import { useCarrito } from '../../context/CarritoContext'
 import { useAuth } from '../../context/AuthContext'
@@ -135,7 +136,7 @@ function Cabecera() {
                                             <div className="carrito-item-contenido-izq">
                                                 <div className="carrito-item-imagen">
                                                     {item.img && item.img !== 'en proceso' ? (
-                                                        <img src={item.img} alt={item.name} />
+                                                        <img src={imagenOptimizada(item.img, ANCHO.miniatura)} alt={item.name} />
                                                     ) : (
                                                         <span className="carrito-item-placeholder">👓</span>
                                                     )}
@@ -192,7 +193,7 @@ function Cabecera() {
                                             </button>
                                             <div className="fav-card-imagen">
                                                 {fav.img && fav.img !== 'en proceso'
-                                                    ? <img src={fav.img} alt={fav.name} />
+                                                    ? <img src={imagenOptimizada(fav.img, ANCHO.miniatura)} alt={fav.name} />
                                                     : <span className="fav-card-placeholder">👓</span>
                                                 }
                                             </div>

@@ -100,6 +100,8 @@ function AdminPedidos({ pedidos, onReload }) {
     { label: 'Email', accessor: p => p.usuario?.email || '' },
     { label: 'Fecha', accessor: p => new Date(p.creadoEn).toLocaleDateString() },
     { label: 'Total', accessor: p => p.total },
+    { label: 'Cupón', accessor: p => p.cuponCodigo || '' },
+    { label: 'Descuento', accessor: p => Number(p.descuento ?? 0) },
     { label: 'Estado', accessor: p => p.estado },
     { label: 'Método de pago', accessor: p => p.metodoPago || 'whatsapp' },
     { label: 'Estado de pago', accessor: p => (p.metodoPago === 'mercadopago' ? p.estadoPago : '') },
@@ -182,7 +184,10 @@ function AdminPedidos({ pedidos, onReload }) {
                   </td>
                   <td>{pedido.telefono || '—'}</td>
                   <td>{new Date(pedido.creadoEn).toLocaleDateString()}</td>
-                  <td className="td-precio">S/ {Number(pedido.total).toLocaleString('es-PE')}</td>
+                  <td className="td-precio">
+                    S/ {Number(pedido.total).toLocaleString('es-PE')}
+                    {pedido.cuponCodigo && <div className="pedido-cliente-email">{pedido.cuponCodigo} − S/ {Number(pedido.descuento).toLocaleString('es-PE')}</div>}
+                  </td>
                   <td>{pedido.direccion ? `${pedido.direccion}, ${pedido.ciudad}` : '—'}</td>
                   <td><CeldaPago pedido={pedido} /></td>
                   <td>

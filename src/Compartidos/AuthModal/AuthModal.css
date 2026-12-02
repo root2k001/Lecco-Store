@@ -152,3 +152,14 @@
   margin-top: 2px;
   accent-color: #1a1a1a;
 }
+
+/* Recuperar contraseña: aviso de enlace enviado */
+.auth-exito {
+    background-color: #f0fdf4;
+    color: #166534;
+    padding: 10px;
+    border-radius: 6px;
+    margin-bottom: 15px;
+    font-size: 14px;
+    text-align: center;
+}

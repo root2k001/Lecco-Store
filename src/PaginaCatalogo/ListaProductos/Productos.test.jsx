@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ToastProvider } from '../../context/ToastContext';
 import { CarritoProvider } from '../../context/CarritoContext';
@@ -72,5 +72,15 @@ describe('Catálogo de productos', () => {
         globalThis.fetch = vi.fn(() => Promise.resolve({ ok: false, json: () => Promise.resolve({}) }));
         renderCatalogo();
         expect(await screen.findByText('Error al cargar los productos desde el servidor')).toBeInTheDocument();
+    });
+    it('el buscador pide ?q= tras dejar de escribir y lo refleja en la URL', async () => {
+        renderCatalogo();
+        await screen.findByText('Gafa Normal');
+        fireEvent.change(screen.getByLabelText('Buscar productos'), { target: { value: 'aviador' } });
+        await waitFor(() => expect(urlsDeProductos().some(url => url.includes('q=aviador'))).toBe(true));
+        expect(window.location.search).toContain('q=aviador');
+        // Una sola letra no filtra y limpia la URL
+        fireEvent.change(screen.getByLabelText('Buscar productos'), { target: { value: 'a' } });
+        await waitFor(() => expect(window.location.search).not.toContain('q='));
     });
 });

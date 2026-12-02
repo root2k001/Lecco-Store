@@ -14,6 +14,8 @@ import uploadRoutes from './routes/upload.js';
 import newsletterRoutes from './routes/newsletter.js';
 import webhooksRoutes from './routes/webhooks.js';
 import campanasRoutes from './routes/campanas.js';
+import cuponesRoutes from './routes/cupones.js';
+import resenasRoutes from './routes/resenas.js';
 
 const app = express();
 
@@ -64,6 +66,8 @@ app.use('/api/upload', uploadRoutes);
 app.use('/api/newsletter', newsletterRoutes);
 app.use('/api/webhooks', webhooksRoutes);
 app.use('/api/campanas', campanasRoutes);
+app.use('/api/cupones', cuponesRoutes);
+app.use('/api/resenas', resenasRoutes);
 
 
 // Ruta de prueba

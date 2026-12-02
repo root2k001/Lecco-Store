@@ -75,6 +75,12 @@ router.get('/', async (req, res) => {
     };
   }
 
+  // Búsqueda opcional ?q=texto en nombre, descripción y color (mín. 2 caracteres)
+  const q = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 60) : '';
+  if (q.length >= 2) {
+    where.OR = ['nombre', 'descripcion', 'color'].map((campo) => ({ [campo]: { contains: q, mode: 'insensitive' } }));
+  }
+
   // Ordenamiento desde la base de datos
   let orderBy = { creadoEn: 'desc' }; // 'relevante' por defecto
   if (req.query.orden === 'menor_mayor') {

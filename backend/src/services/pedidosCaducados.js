@@ -1,0 +1,58 @@
+import prisma from '../prisma.js';
+import { HORAS_EXPIRACION } from './mercadoPagoService.js';
+
+// Margen sobre la caducidad del checkout de Mercado Pago antes de liberar el stock
+export const HORAS_MARGEN = 1;
+const INTERVALO_MS = 30 * 60 * 1000;
+
+/**
+ * Cancela los pedidos de Mercado Pago que nunca se pagaron y devuelve su stock.
+ * Candidatos: pendientes, más viejos que la caducidad del checkout + margen, y
+ * sin pago aprobado. Un pago "en proceso" (mpPagoId con estadoPago pendiente)
+ * puede aprobarse aún, así que se respeta.
+ * Cada pedido se cancela con un updateMany condicionado: si un webhook lo
+ * aprueba a la vez, no se cancela ni se devuelve stock dos veces.
+ * @returns {Promise<number[]>} ids de los pedidos cancelados
+ */
+export const cancelarPedidosMPCaducados = async (ahora = new Date()) => {
+  const limite = new Date(ahora.getTime() - (HORAS_EXPIRACION + HORAS_MARGEN) * 3600 * 1000);
+  const candidatos = await prisma.pedido.findMany({
+    where: {
+      metodoPago: 'mercadopago',
+      estado: 'pendiente',
+      creadoEn: { lt: limite },
+      OR: [
+        { estadoPago: 'rechazado' },
+        { estadoPago: 'pendiente', mpPagoId: null }
+      ]
+    },
+    select: { id: true, estadoPago: true, items: { select: { productoId: true, cantidad: true } } }
+  });
+
+  const cancelados = [];
+  for (const pedido of candidatos) {
+    const cancelado = await prisma.$transaction(async (tx) => {
+      const { count } = await tx.pedido.updateMany({
+        where: { id: pedido.id, estado: 'pendiente', estadoPago: pedido.estadoPago },
+        data: { estado: 'cancelado', estadoPago: 'rechazado', mpDetalleEstado: 'checkout_expirado' }
+      });
+      if (count === 0) return false;
+      for (const item of pedido.items) {
+        await tx.producto.update({ where: { id: item.productoId }, data: { stock: { increment: item.cantidad } } });
+      }
+      return true;
+    });
+    if (cancelado) cancelados.push(pedido.id);
+  }
+  if (cancelados.length) {
+    console.log(`[Pedidos] Cancelados por checkout de Mercado Pago caducado: #${cancelados.join(', #')}`);
+  }
+  return cancelados;
+};
+
+// Revisión periódica (al arrancar y cada 30 min). unref: no impide el apagado.
+export const iniciarLimpiezaPedidos = () => {
+  const ejecutar = () => cancelarPedidosMPCaducados().catch((e) => console.error('[Pedidos] Error al cancelar pedidos caducados:', e));
+  ejecutar();
+  return setInterval(ejecutar, INTERVALO_MS).unref();
+};

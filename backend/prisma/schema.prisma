@@ -21,6 +21,7 @@ model Usuario {
   historial     HistorialCambios[]
   refreshTokens RefreshToken[]
   resetTokens   PasswordResetToken[]
+  resenas       Resena[]
 }
 
 model RefreshToken {
@@ -52,6 +53,7 @@ model Producto {
   creadoEn            DateTime     @default(now())
   items               ItemPedido[]
   campanas            Campana[]
+  resenas             Resena[]
 
   // Filtros del catálogo (/Sale, /Coleccion, nuevos ingresos) ordenados por fecha
   @@index([sale, creadoEn])
@@ -78,9 +80,12 @@ model Pedido {
   mpPreferenciaId String? // preferencia de Checkout Pro de Mercado Pago
   mpPagoId        String? // último pago de Mercado Pago asociado
   mpDetalleEstado String? // status_detail del último pago (p. ej. cc_rejected_high_risk)
+  cuponCodigo     String? // cupón aplicado (copia del código: el cupón puede borrarse después)
+  descuento       Decimal @default(0) @db.Decimal(10, 2) // ya restado de total
 
   @@index([usuarioId, creadoEn]) // /mis-pedidos
   @@index([creadoEn])            // listado admin y pedidos de hoy
+  @@index([cuponCodigo])         // usos de cada cupón
 }
 
 model ItemPedido {
@@ -141,4 +146,36 @@ model Campana {
   productos   Producto[]
 
   @@index([activa, inicio, fin])
+}
+
+// Cupones de descuento. El descuento se calcula siempre en el servidor al crear el pedido.
+model Cupon {
+  id           Int       @id @default(autoincrement())
+  codigo       String    @unique // en mayúsculas, p. ej. VERANO10
+  tipo         String    // porcentaje | monto
+  valor        Decimal   @db.Decimal(10, 2)
+  minimoCompra Decimal?  @db.Decimal(10, 2)
+  usosMax      Int?      // null = sin límite (se cuentan los pedidos no cancelados)
+  inicio       DateTime?
+  fin          DateTime?
+  activo       Boolean   @default(true)
+  creadoEn     DateTime  @default(now())
+}
+
+// Reseñas de productos: solo de clientes que compraron el producto; se publican tras moderación.
+model Resena {
+  id           Int      @id @default(autoincrement())
+  productoId   Int
+  producto     Producto @relation(fields: [productoId], references: [id], onDelete: Cascade)
+  usuarioId    Int
+  usuario      Usuario  @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  calificacion Int      // 1 a 5
+  comentario   String?
+  aprobada     Boolean  @default(false)
+  creadoEn     DateTime @default(now())
+  actualizadoEn DateTime @updatedAt
+
+  @@unique([usuarioId, productoId])
+  @@index([productoId, aprobada])
+  @@index([aprobada, creadoEn])
 }

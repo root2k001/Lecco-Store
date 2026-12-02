@@ -42,3 +42,6 @@ export const enviarEmail = async ({ to, subject, html }) => {
     return { success: false, error: err.message };
   }
 };
+
+// URL pública del frontend (primera de FRONTEND_URL), para enlaces en los correos
+export const urlFrontend = () => (process.env.FRONTEND_URL || 'http://localhost:5173').split(',')[0].trim().replace(/\/$/, '');
