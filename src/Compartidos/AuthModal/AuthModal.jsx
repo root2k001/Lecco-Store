@@ -93,7 +93,11 @@ const AuthModal = ({ onClose, onSuccess }) => {
                                 checked={aceptaMarketing}
                                 onChange={(e) => setAceptaMarketing(e.target.checked)}
                             />
-                            <span>Quiero recibir ofertas y novedades de Lecco por correo. Puedo darme de baja cuando quiera.</span>
+                            <span>
+                                Quiero recibir ofertas y novedades de Lecco por correo. Te enviaremos un correo para confirmar;
+                                puedo darme de baja cuando quiera. Ver la{' '}
+                                <a href="/privacidad" target="_blank" rel="noopener noreferrer">política de privacidad</a>.
+                            </span>
                         </label>
                     )}
                     

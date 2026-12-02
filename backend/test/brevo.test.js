@@ -82,9 +82,13 @@ describe('brevoService', () => {
     assert.deepEqual(llamada.body, {
       email: 'a@test.local',
       attributes: { FIRSTNAME: 'Ana', ORIGEN: 1, NUM_PEDIDOS: 2, TOTAL_GASTADO: 150.5, ULTIMA_COMPRA: '2026-11-20' },
-      listIds: [11, 22],
+      listIds: [11],
       updateEnabled: true
     });
+    // Con consentimiento no entra directo en Newsletter: Brevo pide confirmar (doble opt-in)
+    const doi = brevo.llamadas.find(l => l.ruta === '/contacts/doubleOptinConfirmation');
+    assert.deepEqual(doi.body.includeListIds, [22]);
+    assert.equal(doi.body.email, 'a@test.local');
   });
 
   it('retirar el consentimiento saca al contacto de la lista Newsletter', async () => {
@@ -177,11 +181,13 @@ describe('Integración Brevo en la tienda', { skip: !urlSegura && 'define TEST_D
     assert.equal(u.consentimientoEn, null);
   });
 
-  it('registro CON consentimiento: listas Clientes + Newsletter y fecha de consentimiento', async () => {
+  it('registro CON consentimiento: lista Clientes, doble opt-in a Newsletter y fecha de consentimiento', async () => {
     const { reg } = await registrarYEntrar('con@test.local', true);
     assert.equal(reg.data.usuario.aceptaMarketing, true);
     const llamada = await esperarLlamada(l => l.ruta === '/contacts' && l.body.email === 'con@test.local');
-    assert.deepEqual(llamada.body.listIds, [11, 22]);
+    assert.deepEqual(llamada.body.listIds, [11]);
+    const doi = await esperarLlamada(l => l.ruta === '/contacts/doubleOptinConfirmation' && l.body.email === 'con@test.local');
+    assert.deepEqual(doi.body.includeListIds, [22]);
     const u = await prisma.usuario.findUnique({ where: { email: 'con@test.local' } });
     assert.ok(u.consentimientoEn instanceof Date);
   });

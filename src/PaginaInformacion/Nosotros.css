@@ -63,6 +63,20 @@
   max-width: 62ch;
 }
 
+/* Listas y enlaces de texto (página de privacidad) */
+.nosotros-seccion ul {
+  font-size: 1.05rem;
+  line-height: 1.8;
+  color: #555;
+  max-width: 62ch;
+  padding-left: 20px;
+}
+
+.nosotros-seccion p a,
+.nosotros-seccion li a {
+  color: #a8873f;
+}
+
 .nosotros-valores {
   margin-bottom: 50px;
 }

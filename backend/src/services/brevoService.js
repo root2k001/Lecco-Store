@@ -68,7 +68,8 @@ const limpiar = (obj) => Object.fromEntries(Object.entries(obj).filter(([, v]) =
 /**
  * Crea o actualiza un contacto.
  * - Siempre lo añade a la lista Clientes.
- * - enNewsletter=true lo añade a Newsletter; enNewsletter=false lo quita de Newsletter;
+ * - enNewsletter=true pide el doble opt-in: solo entra en Newsletter cuando confirma
+ *   el correo de Brevo; enNewsletter=false lo quita de Newsletter;
  *   undefined no toca la suscripción.
  */
 export const sincronizarContacto = async ({ email, nombre, origen, enNewsletter, estadisticas } = {}) => {
@@ -76,7 +77,7 @@ export const sincronizarContacto = async ({ email, nombre, origen, enNewsletter,
 
   const clientes = listaClientesId();
   const newsletter = listaNewsletterId();
-  const listIds = [clientes, enNewsletter === true ? newsletter : null].filter(Boolean);
+  const listIds = [clientes].filter(Boolean);
 
   const attributes = limpiar({
     FIRSTNAME: nombre, // atributo estándar de Brevo ({{ contact.FIRSTNAME }} en plantillas)
@@ -92,6 +93,11 @@ export const sincronizarContacto = async ({ email, nombre, origen, enNewsletter,
     ...(listIds.length ? { listIds } : {}),
     updateEnabled: true
   });
+
+  // Consentimiento dado (registro o perfil): mismo doble opt-in que el formulario
+  if (enNewsletter === true) {
+    await suscribirNewsletter({ email, nombre });
+  }
 
   // Retirada del consentimiento: sacarlo de la lista Newsletter
   if (enNewsletter === false && newsletter) {
