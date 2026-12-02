@@ -77,6 +77,7 @@ describe('Newsletter del pie de página', () => {
         render(<Footer />);
 
         fireEvent.change(screen.getByLabelText('Recibe ofertas y nuevas colecciones'), { target: { value: 'lector@test.local' } });
+        fireEvent.click(screen.getByRole('checkbox'));
         fireEvent.click(screen.getByText('Suscribirme'));
 
         expect(await screen.findByText('Revisa tu correo y confirma tu suscripción.')).toBeInTheDocument();
@@ -89,9 +90,24 @@ describe('Newsletter del pie de página', () => {
         render(<Footer />);
 
         fireEvent.change(screen.getByLabelText('Recibe ofertas y nuevas colecciones'), { target: { value: 'lector@test.local' } });
+        fireEvent.click(screen.getByRole('checkbox'));
         fireEvent.click(screen.getByText('Suscribirme'));
 
         expect(await screen.findByText('La suscripción no está disponible en este momento.')).toBeInTheDocument();
+    });
+
+    it('sin marcar el consentimiento no envía nada y enlaza la política de privacidad', async () => {
+        globalThis.fetch = vi.fn(() => json({}));
+        render(<Footer />);
+
+        expect(screen.getByRole('checkbox')).not.toBeChecked();
+        expect(screen.getByRole('link', { name: 'política de privacidad' })).toHaveAttribute('href', '/privacidad');
+
+        fireEvent.change(screen.getByLabelText('Recibe ofertas y nuevas colecciones'), { target: { value: 'lector@test.local' } });
+        fireEvent.submit(screen.getByText('Suscribirme').closest('form'));
+
+        expect(await screen.findByText('Marca la casilla para aceptar recibir información comercial.')).toBeInTheDocument();
+        expect(globalThis.fetch).not.toHaveBeenCalled();
     });
 });
 

@@ -29,7 +29,8 @@ export default async function sitemap() {
         { ruta: '/', prioridad: 1, frecuencia: 'daily' },
         { ruta: '/Lentes', prioridad: 0.9, frecuencia: 'daily' },
         { ruta: '/Sale', prioridad: 0.8, frecuencia: 'daily' },
-        { ruta: '/Nosotros', prioridad: 0.4, frecuencia: 'monthly' }
+        { ruta: '/Nosotros', prioridad: 0.4, frecuencia: 'monthly' },
+        { ruta: '/privacidad', prioridad: 0.2, frecuencia: 'yearly' }
     ].map(({ ruta, prioridad, frecuencia }) => ({
         url: `${SITE_URL}${ruta}`,
         lastModified: ahora,
