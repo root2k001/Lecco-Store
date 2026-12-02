@@ -12,7 +12,7 @@ import crypto from 'crypto';
 
 const API_MP = 'https://api.mercadopago.com';
 const MONEDA = 'PEN';
-const HORAS_EXPIRACION = 24;
+export const HORAS_EXPIRACION = 24;
 
 export const mercadoPagoHabilitado = () => Boolean(process.env.MERCADOPAGO_ACCESS_TOKEN);
 

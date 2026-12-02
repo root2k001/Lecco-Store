@@ -5,6 +5,7 @@ dns.setDefaultResultOrder('ipv4first');
 import 'dotenv/config';
 import app from './src/app.js';
 import prisma from './src/prisma.js';
+import { iniciarLimpiezaPedidos } from './src/services/pedidosCaducados.js';
 
 const PORT = Number(process.env.PORT) || 3000;
 const HOST = process.env.HOST || '0.0.0.0';
@@ -23,6 +24,8 @@ if (missingVars.length > 0) {
 const server = app.listen(PORT, HOST, () => {
   const displayHost = HOST === '0.0.0.0' ? 'localhost' : HOST;
   console.log(` Servidor corriendo en http://${displayHost}:${PORT} (Escuchando en ${HOST}:${PORT})`);
+  // Libera el stock de pedidos de Mercado Pago que nunca se pagaron
+  iniciarLimpiezaPedidos();
 });
 
 // Apagado ordenado: Render envía SIGTERM en cada deploy. Se dejan terminar las peticiones

@@ -302,4 +302,32 @@ describe('Flujo de pago con Mercado Pago', { skip: !urlSegura && 'define TEST_DA
     assert.equal((await pedir('POST', '/api/pedidos/pago/confirmar', { body: { pagoId: 'abc' } })).status, 400);
     assert.equal((await pedir('POST', '/api/pedidos/pago/confirmar', { body: { pagoId: '9999' } })).status, 502);
   });
+  it('cancela los pedidos de MP no pagados tras caducar el checkout y devuelve el stock', async () => {
+    const { cancelarPedidosMPCaducados } = await import('../src/services/pedidosCaducados.js');
+    const viejo = (await crearPedidoMP()).data.pedido.id;
+    const enProceso = (await crearPedidoMP()).data.pedido.id;
+    const reciente = (await crearPedidoMP()).data.pedido.id;
+    const hace26h = new Date(Date.now() - 26 * 3600 * 1000);
+    await prisma.pedido.updateMany({ where: { id: { in: [viejo, enProceso] } }, data: { creadoEn: hace26h } });
+    await prisma.pedido.update({ where: { id: enProceso }, data: { mpPagoId: '777' } }); // pago en revisión de MP
+    const antes = await stock();
+
+    const cancelados = await cancelarPedidosMPCaducados();
+    assert.ok(cancelados.includes(viejo));
+    assert.ok(!cancelados.includes(enProceso) && !cancelados.includes(reciente));
+    assert.equal(await stock(), antes + 2);
+    const p = await prisma.pedido.findUnique({ where: { id: viejo } });
+    assert.equal(p.estado, 'cancelado');
+    assert.equal(p.mpDetalleEstado, 'checkout_expirado');
+    // Idempotente: una segunda pasada no devuelve el stock otra vez
+    assert.deepEqual(await cancelarPedidosMPCaducados(), []);
+    assert.equal(await stock(), antes + 2);
+
+    // Si luego llega un pago aprobado para el pedido cancelado, queda en revisión (no se prepara)
+    mp.pagos['5001'] = { id: 5001, status: 'approved', external_reference: String(viejo), transaction_amount: 100, currency_id: 'PEN' };
+    await webhook(5001);
+    const tras = await prisma.pedido.findUnique({ where: { id: viejo } });
+    assert.equal(tras.estado, 'cancelado');
+    assert.equal(tras.estadoPago, 'revision');
+  });
 });

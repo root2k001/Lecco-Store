@@ -2,6 +2,10 @@
 // Referencia: https://www.mercadopago.com.pe/developers/es/docs/checkout-api/response-handling/collection-results
 
 const MOTIVOS = {
+    checkout_expirado: {
+        admin: 'No se pagó a tiempo (stock devuelto)',
+        cliente: 'El plazo para pagar este pedido terminó. Vuelve a hacer tu pedido desde el carrito.'
+    },
     cc_rejected_high_risk: {
         admin: 'Antifraude de Mercado Pago',
         cliente: 'Mercado Pago no aprobó el pago por seguridad. Intenta con otro medio de pago o desde el dispositivo que sueles usar para comprar online.'
