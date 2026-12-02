@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef, Suspense } from 'react';
+import { imagenOptimizada, ANCHO } from '../lib/imagenOptimizada.js';
 import Link from 'next/link';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import { useToast } from '../context/ToastContext';
@@ -44,7 +45,7 @@ function CategoriaCarrusel({ imagenes, fallbackClass }) {
       {imagenes.map((img, i) => (
         <img
           key={i}
-          src={img}
+          src={imagenOptimizada(img, ANCHO.detalle)}
           alt=""
           className={`${styles['categoria-carrusel-img']} ${i === idx ? styles['active'] : ''}`}
         />
@@ -177,7 +178,7 @@ function CarruselProductos({ titulo, productos, loading, enlaceRuta = '/Lentes',
                 <div className={styles['contenedor-imagen-coleccion']}>
                   {prod.imagen && prod.imagen !== 'en proceso' ? (
                     <img
-                      src={prod.imagen}
+                      src={imagenOptimizada(prod.imagen, ANCHO.tarjeta)}
                       alt={prod.nombre}
                       loading="lazy"
                       draggable={false}

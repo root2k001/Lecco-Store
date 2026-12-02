@@ -1,6 +1,7 @@
 'use client'
 
 import './Detalles.css'
+import { imagenOptimizada, ANCHO } from '../../lib/imagenOptimizada.js'
 import { useCarrito } from '../../context/CarritoContext'
 import { useFavoritos } from '../../context/FavoritosContext'
 import { useState } from 'react'
@@ -32,7 +33,7 @@ export const FichaProducto = ({ producto }) => {
                                 <div className="carrusel-imagen-wrapper" key={index}>
                                     {item.type === 'image' ? (
                                         <img
-                                            src={item.url}
+                                            src={imagenOptimizada(item.url, ANCHO.detalle)}
                                             alt={`${producto.name} - Vista ${index + 1}`}
                                             style={producto.stock <= 0 ? { opacity: 0.6 } : {}}
                                         />

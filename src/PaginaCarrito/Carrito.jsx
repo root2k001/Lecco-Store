@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect } from 'react'
+import { imagenOptimizada, ANCHO } from '../lib/imagenOptimizada.js'
 import Link from 'next/link'
 import './Carrito.css'
 import { useCarrito } from '../context/CarritoContext'
@@ -205,7 +206,7 @@ function Carrito() {
                                 <li key={item.id} className="carrito-item">
                                     <div className="carrito-item-imagen">
                                         {item.img && item.img !== 'en proceso' ? (
-                                            <img src={item.img} alt={item.name} />
+                                            <img src={imagenOptimizada(item.img, ANCHO.miniatura)} alt={item.name} />
                                         ) : (
                                             <div className="imagen-placeholder">👓</div>
                                         )}

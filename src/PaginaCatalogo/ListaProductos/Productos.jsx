@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useMemo } from 'react';
+import { imagenOptimizada, ANCHO } from '../../lib/imagenOptimizada.js';
 import Link from 'next/link';
 import { useQuery, keepPreviousData } from '@tanstack/react-query';
 import { useCarrito } from '../../context/CarritoContext';
@@ -304,7 +305,7 @@ const ProductosList = ({
                                         <div className='producto-imagen-wrapper'>
                                             <div className='producto-imagen' onClick={() => handleImageClick(producto)}>
                                                 {producto.img && producto.img !== 'en proceso' ?
-                                                    <img src={producto.img} alt={producto.name} loading={i < 4 ? 'eager' : 'lazy'} style={producto.stock <= 0 ? { opacity: 0.5 } : {}} /> :
+                                                    <img src={imagenOptimizada(producto.img, ANCHO.tarjeta)} alt={producto.name} loading={i < 4 ? 'eager' : 'lazy'} style={producto.stock <= 0 ? { opacity: 0.5 } : {}} /> :
                                                     <div className='imagen-placeholder'>👓</div>
                                                 }
                                                 {producto.stock <= 0 && (

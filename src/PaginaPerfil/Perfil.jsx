@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { imagenOptimizada, ANCHO } from '../lib/imagenOptimizada.js';
 import { useAuth } from '../context/AuthContext';
 import { useRouter } from 'next/navigation';
 import Cabecera from '../Compartidos/cabecera/cabecera';
@@ -65,7 +66,7 @@ function ModalDetallePedido({ pedido, onClose }) {
               <div key={i} className="detalle-tabla-fila">
                 <div className="detalle-producto-info">
                   {item.producto?.imagen && item.producto.imagen !== 'en proceso' ? (
-                    <img src={item.producto.imagen} alt={item.producto?.nombre} className="detalle-producto-img" />
+                    <img src={imagenOptimizada(item.producto.imagen, ANCHO.miniatura)} alt={item.producto?.nombre} className="detalle-producto-img" />
                   ) : (
                     <div className="detalle-producto-img-placeholder">👓</div>
                   )}
