@@ -12,6 +12,22 @@ const nextConfig = {
         return [{ source: '/api/:path*', destination: `${BACKEND_URL}/api/:path*` }];
     },
 
+    // Cabeceras de seguridad para todas las páginas (la API ya las envía con Helmet)
+    async headers() {
+        return [{
+            source: '/:path*',
+            headers: [
+                { key: 'X-Content-Type-Options', value: 'nosniff' },
+                { key: 'X-Frame-Options', value: 'DENY' },
+                { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+                { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(), payment=()' },
+                // CSP mínima que no rompe Next, Sentry, Cloudinary ni Mercado Pago:
+                // impide incrustar la web en iframes (clickjacking), plugins y cambiar la URL base
+                { key: 'Content-Security-Policy', value: "frame-ancestors 'none'; object-src 'none'; base-uri 'self'" }
+            ]
+        }];
+    },
+
     async redirects() {
         return [
             // La pestaña Colección ya no existe: su URL lleva al catálogo completo

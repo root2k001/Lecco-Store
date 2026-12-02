@@ -39,7 +39,10 @@ export const metadata = {
         description: SITE_DESCRIPCION,
         images: ['/portadaInicio.jpg']
     },
-    icons: { icon: '/lecco.svg' }
+    icons: {
+        icon: [{ url: '/lecco.svg', type: 'image/svg+xml' }, { url: '/favicon.ico', sizes: '48x48' }],
+        apple: '/apple-touch-icon.png'
+    }
 };
 
 export const viewport = {
