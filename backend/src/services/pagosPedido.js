@@ -1,6 +1,7 @@
 import * as Sentry from '@sentry/node';
 import prisma from '../prisma.js';
 import { obtenerPago, mapearEstadoPago } from './mercadoPagoService.js';
+import { enviarConfirmacionPedido } from './correosPedido.js';
 
 /**
  * Sincroniza un pago de Mercado Pago con su pedido. Idempotente: se puede
@@ -52,7 +53,12 @@ export const sincronizarPagoMercadoPago = async (pagoId) => {
   if (estadoPago === 'aprobado' && pedido.estado === 'pendiente') data.estado = 'procesando';
 
   const cambio = data.estadoPago !== pedido.estadoPago || idPago !== pedido.mpPagoId || detalle !== pedido.mpDetalleEstado;
-  if (cambio || data.estado) {
+  if (estadoPago === 'aprobado' && pedido.estadoPago !== 'aprobado') {
+    // Primera aprobación: update condicionado para que, si el webhook y la página de retorno
+    // llegan a la vez, solo uno confirme el pedido por correo (fire-and-forget)
+    const { count } = await prisma.pedido.updateMany({ where: { id: pedidoId, estadoPago: { not: 'aprobado' } }, data });
+    if (count === 1) enviarConfirmacionPedido(pedidoId, { pagado: true });
+  } else if (cambio || data.estado) {
     await prisma.pedido.update({ where: { id: pedidoId }, data });
   }
 

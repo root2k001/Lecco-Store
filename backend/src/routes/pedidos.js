@@ -10,6 +10,7 @@ import { enviarEmail } from '../services/emailService.js';
 import { plantillaEstadoPedido } from '../services/emailTemplates.js';
 import rateLimit from 'express-rate-limit';
 import { notificarPedidoCreado, sincronizarCliente } from '../services/clientesMarketing.js';
+import { enviarConfirmacionPedido } from '../services/correosPedido.js';
 
 const { Prisma } = pkg;
 
@@ -178,6 +179,8 @@ router.post('/', crearPedidoLimiter, optionalToken, async (req, res) => {
 
     // Brevo (fire-and-forget, después de responder): estadísticas del cliente y evento post-compra
     notificarPedidoCreado(nuevoPedido);
+    // Confirmación por correo: WhatsApp al crearlo; Mercado Pago cuando se apruebe el pago
+    if (nuevoPedido.metodoPago !== 'mercadopago') enviarConfirmacionPedido(nuevoPedido.id);
   } catch (error) {
     console.error('Error creando pedido:', error);
 

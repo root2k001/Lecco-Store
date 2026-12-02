@@ -330,4 +330,30 @@ describe('Flujo de pago con Mercado Pago', { skip: !urlSegura && 'define TEST_DA
     assert.equal(tras.estado, 'cancelado');
     assert.equal(tras.estadoPago, 'revision');
   });
+  it('el pago aprobado envía una sola confirmación por correo aunque lleguen webhook y retorno a la vez', async () => {
+    const { enviarConfirmacionPedido } = await import('../src/services/correosPedido.js');
+    const avisos = [];
+    const warnOriginal = console.warn;
+    console.warn = (...args) => { avisos.push(args.join(' ')); };
+    try {
+      // Pedido de invitado: no hay correo al que enviar
+      const invitado = (await crearPedidoMP()).data.pedido.id;
+      assert.equal(await enviarConfirmacionPedido(invitado), false);
+
+      // Pedido de un cliente: se intenta enviar (sin RESEND_API_KEY en tests, solo se registra)
+      const u = await prisma.usuario.create({ data: { nombre: 'Compradora', email: 'compra@test.local', password: 'x' } });
+      const conCuenta = (await crearPedidoMP()).data.pedido.id;
+      await prisma.pedido.update({ where: { id: conCuenta }, data: { usuarioId: u.id } });
+      assert.equal(await enviarConfirmacionPedido(conCuenta), true);
+
+      avisos.length = 0;
+      mp.pagos['6001'] = { id: 6001, status: 'approved', external_reference: String(conCuenta), transaction_amount: 100, currency_id: 'PEN' };
+      await Promise.all([webhook(6001), pedir('POST', '/api/pedidos/pago/confirmar', { body: { pagoId: '6001' } })]);
+      await new Promise(r => setTimeout(r, 200));
+      assert.equal(avisos.filter(a => a.includes('RESEND_API_KEY')).length, 1);
+      assert.equal((await prisma.pedido.findUnique({ where: { id: conCuenta } })).estado, 'procesando');
+    } finally {
+      console.warn = warnOriginal;
+    }
+  });
 });
