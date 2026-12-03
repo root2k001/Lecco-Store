@@ -39,3 +39,11 @@ backend/.env.*
 *.njsproj
 *.sln
 *.sw?
+
+# Herramientas locales de IA (solo para esta máquina).
+# Las reglas compartidas sí se versionan: .agents/rules/, .claude/CLAUDE.md y AGENTS.md
+.claude/skills/
+.claude/agents/
+.agents/skills/
+.codex/
+.impeccable/
