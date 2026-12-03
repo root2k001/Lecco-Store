@@ -37,18 +37,18 @@ function ModalDetallePedido({ pedido, onClose }) {
           {/* Fecha y dirección */}
           <div className="detalle-pedido-meta">
             <div className="detalle-meta-item">
-              <span className="detalle-meta-label">📅 Fecha</span>
+              <span className="detalle-meta-label">Fecha</span>
               <span>{new Date(pedido.creadoEn).toLocaleDateString('es-PE', { year: 'numeric', month: 'long', day: 'numeric' })}</span>
             </div>
             {pedido.direccion && (
               <div className="detalle-meta-item">
-                <span className="detalle-meta-label">📍 Dirección de envío</span>
+                <span className="detalle-meta-label">Dirección de envío</span>
                 <span>{pedido.direccion}, {pedido.ciudad}{pedido.codigoPostal ? ` (${pedido.codigoPostal})` : ''}</span>
               </div>
             )}
             {pedido.telefono && (
               <div className="detalle-meta-item">
-                <span className="detalle-meta-label">📞 Teléfono</span>
+                <span className="detalle-meta-label">Teléfono</span>
                 <span>{pedido.telefono}</span>
               </div>
             )}
@@ -68,7 +68,7 @@ function ModalDetallePedido({ pedido, onClose }) {
                   {item.producto?.imagen && item.producto.imagen !== 'en proceso' ? (
                     <img src={imagenOptimizada(item.producto.imagen, ANCHO.miniatura)} alt={item.producto?.nombre} className="detalle-producto-img" />
                   ) : (
-                    <div className="detalle-producto-img-placeholder">👓</div>
+                    <div className="detalle-producto-img-placeholder" aria-hidden="true" />
                   )}
                   <span className="detalle-producto-nombre">{item.producto?.nombre || 'Producto'}</span>
                 </div>

@@ -241,7 +241,6 @@ function Carrito() {
 
             {carrito.length === 0 ? (
                 <div className="carrito-vacio">
-                    <span className="carrito-vacio-icono">🛒</span>
                     <p>Tu carrito está vacío</p>
                     <Link href="/Lentes" className="btn-seguir-comprando">
                         Ver colección
@@ -263,7 +262,7 @@ function Carrito() {
                                         {item.img && item.img !== 'en proceso' ? (
                                             <img src={imagenOptimizada(item.img, ANCHO.miniatura)} alt={item.name} />
                                         ) : (
-                                            <div className="imagen-placeholder">👓</div>
+                                            <div className="imagen-placeholder" aria-hidden="true" />
                                         )}
                                     </div>
                                     <div className="carrito-item-info">

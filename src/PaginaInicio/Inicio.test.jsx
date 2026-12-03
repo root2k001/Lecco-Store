@@ -80,7 +80,7 @@ describe('Carruseles de la página de inicio', () => {
         fireEvent.click(within(detalleAbierto()).getByText('Añadir al Carrito'));
         expect(JSON.parse(localStorage.getItem('carrito-lecco'))).toMatchObject([{ id: 3, name: 'Gafa Sale', price: 249 }]);
 
-        fireEvent.click(screen.getByText('×'));
+        fireEvent.click(screen.getByRole('button', { name: 'Cerrar' }));
         expect(detalleAbierto()).toBeNull();
     });
 

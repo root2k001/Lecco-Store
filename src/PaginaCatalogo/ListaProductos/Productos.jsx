@@ -208,7 +208,6 @@ const ProductosList = ({
             <section className='contenido'>
                 <main className='collections'>
                     <div className="productos-error">
-                        <span className="error-icono">⚠️</span>
                         <h3>Algo salió mal</h3>
                         <p>{error}</p>
                         <button
@@ -236,10 +235,6 @@ const ProductosList = ({
 
                     <div className="filtro-barra-horizontal">
                         <div className="buscador-catalogo" role="search">
-                            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-                                <circle cx="11" cy="11" r="7" />
-                                <line x1="21" y1="21" x2="16.65" y2="16.65" />
-                            </svg>
                             <input
                                 type="search"
                                 placeholder="Buscar lentes..."
@@ -254,17 +249,6 @@ const ProductosList = ({
                             onClick={() => setMostrarFiltrosMenu(!mostrarFiltrosMenu)}
                         >
                             Filtro
-                            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="filtro-toggle-icono">
-                                <line x1="4" y1="21" x2="4" y2="14" />
-                                <line x1="4" y1="10" x2="4" y2="3" />
-                                <line x1="12" y1="21" x2="12" y2="12" />
-                                <line x1="12" y1="8" x2="12" y2="3" />
-                                <line x1="20" y1="21" x2="20" y2="16" />
-                                <line x1="20" y1="12" x2="20" y2="3" />
-                                <line x1="1" y1="14" x2="7" y2="14" />
-                                <line x1="9" y1="8" x2="15" y2="8" />
-                                <line x1="17" y1="16" x2="23" y2="16" />
-                            </svg>
                         </button>
                     </div>
 
@@ -334,7 +318,7 @@ const ProductosList = ({
                     <div className="productos">
                         {productos.length === 0 ? (
                             <div className="no-resultados">
-                                <span>🔍</span>
+
                                 <p>
                                     {busqueda
                                         ? `No se encontraron productos para “${busqueda}”`
@@ -355,7 +339,7 @@ const ProductosList = ({
                                             <div className='producto-imagen' onClick={() => handleImageClick(producto)}>
                                                 {producto.img && producto.img !== 'en proceso' ?
                                                     <img src={imagenOptimizada(producto.img, ANCHO.tarjeta)} alt={producto.name} loading={i < 4 ? 'eager' : 'lazy'} style={producto.stock <= 0 ? { opacity: 0.5 } : {}} /> :
-                                                    <div className='imagen-placeholder'>👓</div>
+                                                    <div className='imagen-placeholder' aria-hidden="true" />
                                                 }
                                                 {producto.stock <= 0 && (
                                                     <div className="producto-badge-agotado" style={{
@@ -416,9 +400,7 @@ const ProductosList = ({
                                                     onClick={() => toggleFavorito(producto)}
                                                     title={esFavorito(producto.id) ? "Quitar de favoritos" : "Guardar en favoritos"}
                                                 >
-                                                    <svg viewBox="0 0 24 24" className="bookmark-icono">
-                                                        <path d="M17 3H7c-1.1 0-2 .9-2 2v16l7-3 7 3V5c0-1.1-.9-2-2-2z" />
-                                                    </svg>
+                                                    {esFavorito(producto.id) ? 'Guardado' : 'Guardar'}
                                                 </button>
                                             </div>
 

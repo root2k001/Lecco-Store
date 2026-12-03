@@ -37,13 +37,8 @@ export const ToastProvider = ({ children }) => {
       <div className="toast-container" role="status" aria-live="polite">
         {toasts.map(toast => (
           <div key={toast.id} className={`toast-notification toast-${toast.tipo}`}>
-            <div className="toast-icon">
-              {toast.tipo === 'success' && '✓'}
-              {toast.tipo === 'error' && '✕'}
-              {toast.tipo === 'info' && 'i'}
-            </div>
             <p>{toast.mensaje}</p>
-            <button className="toast-close" onClick={() => removeToast(toast.id)} aria-label="Cerrar aviso">✕</button>
+            <button className="toast-close" onClick={() => removeToast(toast.id)} aria-label="Cerrar aviso">×</button>
           </div>
         ))}
       </div>

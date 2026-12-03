@@ -74,14 +74,6 @@
     border-color: #000;
 }
 
-.filtro-toggle-icono {
-    transition: transform 0.3s ease;
-}
-
-.filtro-toggle-btn.activo .filtro-toggle-icono {
-    transform: rotate(90deg);
-}
-
 /* Panel de filtros adicionales desplegable */
 .filtro-menu-desplegable {
     background-color: #fff;
@@ -276,9 +268,9 @@
 }
 
 .imagen-placeholder {
-    font-size: 4rem;
-    opacity: 0.2;
-    font-family: 'DM Sans', sans-serif;
+    width: 100%;
+    height: 100%;
+    background-color: #f4f4f4;
 }
 
 /* Botón Añadir al Carrito en Hover */
@@ -308,16 +300,6 @@
 
 /* Swatches de colores (Círculos pequeños) */
 
-/* Botón Guardar / Favoritos (Bookmark) */
-
-.bookmark-icono {
-    width: 20px;
-    height: 20px;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 1.5;
-    transition: fill 0.3s ease;
-}
 
 /* Estado sin resultados */
 .no-resultados {
@@ -368,11 +350,6 @@
     justify-content: center;
     padding: 6rem 2rem;
     text-align: center;
-}
-
-.error-icono {
-    font-size: 3.5rem;
-    margin-bottom: 1rem;
 }
 
 .productos-error h3 {
@@ -684,28 +661,24 @@
     font-weight: 400;
 }
 
+/* Guardar en favoritos: texto discreto, sin icono */
 .btn-favorito {
     background: transparent;
     border: none;
-    padding: 2px;
+    padding: 2px 0;
     cursor: pointer;
-    color: #ccc;
-    display: flex;
-    align-items: center;
-    justify-content: center;
+    color: #6b6b6b;
+    font: inherit;
+    font-size: 0.7rem;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    white-space: nowrap;
     transition: color 0.25s ease;
 }
 
-.btn-favorito:hover {
-    color: #888;
-}
-
+.btn-favorito:hover,
 .btn-favorito.activo {
     color: #111;
-}
-
-.btn-favorito.activo .bookmark-icono {
-    fill: currentColor;
 }
 /* Buscador del catálogo */
 .buscador-catalogo {

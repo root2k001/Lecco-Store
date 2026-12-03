@@ -184,7 +184,7 @@ function CarruselProductos({ titulo, productos, loading, enlaceRuta = '/Lentes',
                       draggable={false}
                     />
                   ) : (
-                    <div className={styles['marcador-imagen']}>👓</div>
+                    <div className={styles['marcador-imagen']} aria-hidden="true" />
                   )}
                 </div>
 
