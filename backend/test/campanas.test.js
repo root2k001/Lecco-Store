@@ -184,14 +184,15 @@ describe('Campañas', { skip: !urlSegura && 'define TEST_DATABASE_URL (PostgreSQ
       assert.equal(invalido.data.pedido.origenCampana, null);
     });
 
-    it('las métricas muestran las ventas por campaña sin contar cancelados', async () => {
-      await pedir('POST', '/api/pedidos', { body: { items: [{ productoId: ids.verano2, cantidad: 1 }], origenCampana: 'verano-2027' } });
+    it('las métricas muestran las ventas confirmadas por campaña (sin pendientes ni cancelados)', async () => {
+      const confirmado = await pedir('POST', '/api/pedidos', { body: { items: [{ productoId: ids.verano2, cantidad: 1 }], origenCampana: 'verano-2027' } });
+      await pedir('PUT', `/api/pedidos/admin/estado/${confirmado.data.pedido.id}`, { cookie: cookieAdmin, body: { estado: 'procesando' } });
       const cancelado = await pedir('POST', '/api/pedidos', { body: { items: [{ productoId: ids.verano2, cantidad: 3 }], origenCampana: 'verano-2027' } });
       await pedir('PUT', `/api/pedidos/admin/estado/${cancelado.data.pedido.id}`, { cookie: cookieAdmin, body: { estado: 'cancelado' } });
 
       const { data } = await pedir('GET', '/api/stats', { cookie: cookieAdmin });
-      // 2×120 + 1×80 = 320 (el cancelado de 240 no suma)
-      assert.deepEqual(data.ventasPorCampana, [{ campana: 'verano-2027', pedidos: 2, ingresos: 320 }]);
+      // Solo el confirmado (1×80): el pendiente de 2×120 aún no está pagado y el cancelado de 240 no suma
+      assert.deepEqual(data.ventasPorCampana, [{ campana: 'verano-2027', pedidos: 1, ingresos: 80 }]);
     });
   });
 

@@ -387,6 +387,7 @@
 .estado-badge.procesando { background-color: #dbeafe; color: #1e40af; }
 .estado-badge.enviado { background-color: #fce7f3; color: #9d174d; }
 .estado-badge.entregado { background-color: #d1fae5; color: #065f46; }
+.estado-badge.cancelado { background-color: #fee2e2; color: #991b1b; }
 
 .accion-badge {
   padding: 4px 10px;

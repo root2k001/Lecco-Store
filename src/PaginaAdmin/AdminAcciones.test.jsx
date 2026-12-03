@@ -82,6 +82,17 @@ describe('Campañas: eliminar', () => {
     });
 });
 
+describe('Pedidos: selector de estado', () => {
+    it('un pedido cancelado muestra "Cancelado"; uno activo ofrece "Cancelar Pedido"', () => {
+        globalThis.fetch = vi.fn(() => json({}));
+        const base = { total: '50', creadoEn: new Date().toISOString(), items: [] };
+        conProviders(<AdminPedidos pedidos={[{ ...base, id: 1, estado: 'cancelado' }, { ...base, id: 2, estado: 'pendiente' }]} onReload={vi.fn()} />);
+        const [cancelado, activo] = screen.getAllByRole('combobox').filter(s => s.className === 'admin-select-sm');
+        expect(cancelado.selectedOptions[0].textContent).toBe('Cancelado');
+        expect(within(activo).getByRole('option', { name: 'Cancelar Pedido' })).toBeInTheDocument();
+    });
+});
+
 describe('Pedidos: cambiar estado', () => {
     const pedido = {
         id: 7, estado: 'pendiente', total: '150', creadoEn: new Date().toISOString(),

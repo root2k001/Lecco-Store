@@ -295,16 +295,22 @@ describe('Flujo de negocio Lecco Store', { skip: !urlSegura }, () => {
 
   // ── 4. Métricas ───────────────────────────────────────────────────────────
   describe('Métricas del dashboard', () => {
-    it('los ingresos excluyen pedidos cancelados y el conteo por estado cuadra', async () => {
+    it('los ingresos cuentan solo pedidos confirmados y el conteo por estado cuadra', async () => {
       const { status, data } = await pedir('GET', '/api/stats', { cookie: cookieAdmin });
       assert.equal(status, 200);
-      // Activos: invitado 59.97 (pendiente) + cliente 300.00 (enviado) + última unidad 80.00 (pendiente)
+      // Confirmado (suma): cliente 300.00 (enviado)
+      // Pendientes, aún sin pagar (no suman): invitado 59.97 + última unidad 80.00
       // Cancelado (no suma): pedidoUltima 80.00
-      assert.equal(data.ingresosTotales, 439.97);
+      assert.equal(data.ingresosTotales, 300);
       assert.equal(data.totalPedidos, 4);
       assert.deepEqual(data.pedidosPorEstado, { pendiente: 2, procesando: 0, enviado: 1, entregado: 0, cancelado: 1 });
       assert.equal(data.totalClientes, 1);
       assert.ok(data.productosBajoStock.some(p => p.id === ids.agotada));
+      // Umbral de 2 unidades: con stock 3 (colección) no es una alerta; los más urgentes primero
+      assert.ok(data.productosBajoStock.every(p => p.stock <= 2));
+      assert.ok(!data.productosBajoStock.some(p => p.id === ids.coleccion));
+      const stocks = data.productosBajoStock.map(p => p.stock);
+      assert.deepEqual(stocks, [...stocks].sort((a, b) => a - b));
     });
 
     it('las métricas son solo para admin', async () => {
