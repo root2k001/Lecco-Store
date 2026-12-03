@@ -96,6 +96,22 @@
   gap: 6px;
 }
 
+/* Aquí los botones llevan texto: .btn-accion es un cuadrado de 32px pensado para iconos */
+.campana-acciones .btn-accion {
+  width: auto;
+  padding: 0 10px;
+  font-family: inherit;
+  font-size: 0.78rem;
+  white-space: nowrap;
+}
+
+/* Filtro activo (p. ej. Pendientes / Publicadas / Todas en Reseñas) */
+.campana-acciones .btn-accion[aria-pressed="true"] {
+  border-color: #111827;
+  color: #111827;
+  font-weight: 600;
+}
+
 .campana-estado-badge {
   display: inline-block;
   padding: 3px 10px;
