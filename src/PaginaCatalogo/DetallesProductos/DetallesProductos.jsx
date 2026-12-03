@@ -56,7 +56,7 @@ export const FichaProducto = ({ producto }) => {
                                 </div>
                             ))
                         ) : (
-                            <div className="detalle-imagen-placeholder">👓</div>
+                            <div className="detalle-imagen-placeholder" aria-hidden="true" />
                         )}
                     </div>
 
@@ -69,9 +69,7 @@ export const FichaProducto = ({ producto }) => {
                                 onClick={() => toggleFavorito(producto)}
                                 title={esFavorito(producto.id) ? "Quitar de favoritos" : "Guardar en favoritos"}
                             >
-                                <svg viewBox="0 0 24 24" className="bookmark-icono">
-                                    <path d="M17 3H7c-1.1 0-2 .9-2 2v16l7-3 7 3V5c0-1.1-.9-2-2-2z" />
-                                </svg>
+                                {esFavorito(producto.id) ? 'Guardado' : 'Guardar'}
                             </button>
                         </div>
 
@@ -138,7 +136,7 @@ const DetalleProducto = ({ producto, onCerrar }) => {
     return (
         <div className="modal-overlay" onClick={onCerrar}>
             <div className="modal-content" onClick={(e) => e.stopPropagation()}>
-                <button className="modal-cerrar" onClick={onCerrar}>×</button>
+                <button className="modal-cerrar" onClick={onCerrar} aria-label="Cerrar">×</button>
                 <FichaProducto producto={producto} />
             </div>
         </div>

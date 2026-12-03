@@ -26,13 +26,6 @@
   text-transform: uppercase;
 }
 
-.carrito-vacio-icono {
-  font-size: 3rem;
-  display: block;
-  margin-bottom: 20px;
-  opacity: 0.3;
-}
-
 .carrito-contenido {
   display: grid;
   grid-template-columns: 1fr 400px;
@@ -119,8 +112,8 @@
 }
 
 .carrito-item-imagen .imagen-placeholder {
-  font-size: 2.5rem;
-  opacity: 0.15;
+  width: 100%;
+  height: 100%;
 }
 
 .carrito-item-info {
