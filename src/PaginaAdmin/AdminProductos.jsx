@@ -141,7 +141,7 @@ function AdminProductos({ productos, onReload }) {
                         }
                       }}
                     />
-                    {producto.stock <= 5 && (
+                    {producto.stock <= 2 && (
                       <span className="stock-alerta-badge">
                         {producto.stock === 0 ? '⚠️' : '⬇'}
                       </span>

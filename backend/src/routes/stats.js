@@ -7,6 +7,13 @@ const router = Router();
 // Perú no tiene horario de verano: siempre UTC-5
 const OFFSET_LIMA_MS = -5 * 60 * 60 * 1000;
 
+// Pedidos que cuentan como venta: Mercado Pago pasa a "procesando" al aprobar el pago y en
+// WhatsApp lo hace el admin al confirmarlo. Los pendientes aún no están pagados.
+const ESTADOS_CONFIRMADOS = ['procesando', 'enviado', 'entregado'];
+
+// La mayoría de modelos tiene ~4 unidades: con ≤ 2 la alerta señala lo que hay que reponer
+const UMBRAL_STOCK_BAJO = 2;
+
 /**
  * Medianoche de hoy en Lima, como instante UTC. El servidor (Render) corre en UTC: con
  * setHours(0) "hoy" empezaba a las 19:00 de Lima del día anterior.
@@ -37,10 +44,10 @@ router.get('/', verifyToken, verifyAdmin, async (req, res) => {
         by: ['estado'],
         _count: { _all: true }
       }),
-      // Ingresos: suma de totales excluyendo pedidos cancelados
+      // Ingresos: solo pedidos confirmados (ni pendientes de pago ni cancelados)
       prisma.pedido.aggregate({
         _sum: { total: true },
-        where: { estado: { not: 'cancelado' } }
+        where: { estado: { in: ESTADOS_CONFIRMADOS } }
       }),
       // Pedidos creados hoy
       prisma.pedido.count({
@@ -48,10 +55,11 @@ router.get('/', verifyToken, verifyAdmin, async (req, res) => {
       }),
       // Total de productos
       prisma.producto.count(),
-      // Productos con stock <= 5
+      // Productos por reponer, los más urgentes (agotados) primero
       prisma.producto.findMany({
-        where: { stock: { lte: 5 } },
-        select: { id: true, nombre: true, stock: true }
+        where: { stock: { lte: UMBRAL_STOCK_BAJO } },
+        select: { id: true, nombre: true, stock: true },
+        orderBy: [{ stock: 'asc' }, { nombre: 'asc' }]
       }),
       // Total de clientes (rol = 'cliente')
       prisma.usuario.count({
@@ -59,16 +67,16 @@ router.get('/', verifyToken, verifyAdmin, async (req, res) => {
       }),
       // Total de mensajes de contacto
       prisma.mensajeContacto.count(),
-      // Ventas atribuidas a cada campaña (UTM), sin pedidos cancelados
+      // Ventas confirmadas atribuidas a cada campaña (UTM)
       prisma.pedido.groupBy({
         by: ['origenCampana'],
-        where: { origenCampana: { not: null }, estado: { not: 'cancelado' } },
+        where: { origenCampana: { not: null }, estado: { in: ESTADOS_CONFIRMADOS } },
         _count: { _all: true },
         _sum: { total: true }
       })
     ]);
 
-    // Ingresos totales (los pedidos cancelados no suman)
+    // Ingresos confirmados (pendientes y cancelados no suman)
     const ingresosTotales = Number(ingresos._sum.total ?? 0);
 
     // Contar pedidos por estado

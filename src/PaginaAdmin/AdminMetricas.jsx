@@ -158,7 +158,7 @@ function AdminMetricas() {
                 <li key={p.id}>
                   <span className="stock-bajo-nombre">{p.nombre}</span>
                   <span className={`stock-bajo-qty ${p.stock === 0 ? 'stock-agotado' : ''}`}>
-                    {p.stock === 0 ? 'AGOTADO' : `${p.stock} uds`}
+                    {p.stock === 0 ? 'AGOTADO' : `${p.stock} ${p.stock === 1 ? 'ud' : 'uds'}`}
                   </span>
                 </li>
               ))}
