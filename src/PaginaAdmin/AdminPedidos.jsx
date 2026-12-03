@@ -219,7 +219,7 @@ function AdminPedidos({ pedidos, onReload }) {
                         <option value="procesando">Procesando</option>
                         <option value="enviado">Enviado</option>
                         <option value="entregado">Entregado</option>
-                        <option value="cancelado">Cancelar Pedido</option>
+                        <option value="cancelado">{pedido.estado === 'cancelado' ? 'Cancelado' : 'Cancelar Pedido'}</option>
                       </select>
                     )}
                   </td>
