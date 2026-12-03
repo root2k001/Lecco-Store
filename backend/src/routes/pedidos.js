@@ -128,7 +128,8 @@ router.post('/', crearPedidoLimiter, optionalToken, async (req, res) => {
       let descuento = new Prisma.Decimal(0);
       let cuponCodigo = null;
       if (cupon) {
-        const aplicado = await aplicarCupon(tx, cupon, totalCalculado);
+        const unidades = items.reduce((n, item) => n + item.cantidad, 0);
+        const aplicado = await aplicarCupon(tx, cupon, totalCalculado, unidades);
         descuento = aplicado.descuento;
         cuponCodigo = aplicado.cupon.codigo;
       }

@@ -19,7 +19,7 @@ describe('Panel admin: Cupones', () => {
         const cupones = [
             { id: 1, codigo: 'VERANO10', tipo: 'porcentaje', valor: '10.00', minimoCompra: '100.00', usosMax: null, inicio: null, fin: null, activo: true, usos: 3, descuentoTotal: 45 },
             { id: 2, codigo: 'VIEJO', tipo: 'monto', valor: '20.00', minimoCompra: null, usosMax: null, inicio: null, fin: new Date(Date.now() - DIA).toISOString(), activo: true, usos: 0, descuentoTotal: 0 },
-            { id: 3, codigo: 'UNICO', tipo: 'monto', valor: '15.00', minimoCompra: null, usosMax: 1, inicio: null, fin: null, activo: true, usos: 1, descuentoTotal: 15 }
+            { id: 3, codigo: 'UNICO', tipo: 'monto', valor: '15.00', minimoCompra: null, minimoProductos: 2, usosMax: 1, inicio: null, fin: null, activo: true, usos: 1, descuentoTotal: 15 }
         ];
         globalThis.fetch = vi.fn((url, opciones = {}) => {
             if (url === '/api/cupones' && opciones.method === 'POST') return json({ id: 9, ...JSON.parse(opciones.body) }, true, 201);
@@ -37,6 +37,7 @@ describe('Panel admin: Cupones', () => {
         expect(within(fila).getByText('− S/ 45.00')).toBeInTheDocument();
         expect(within(screen.getByText('VIEJO').closest('tr')).getByText('Caducado')).toBeInTheDocument();
         expect(within(screen.getByText('UNICO').closest('tr')).getByText('Agotado')).toBeInTheDocument();
+        expect(within(screen.getByText('UNICO').closest('tr')).getByText('Mínimo 2 productos')).toBeInTheDocument();
     });
 
     it('crea un cupón enviando los campos opcionales vacíos como null', async () => {
@@ -48,7 +49,7 @@ describe('Panel admin: Cupones', () => {
         fireEvent.submit(screen.getByText('Guardar cupón').closest('form'));
         await waitFor(() => expect(llamada('/api/cupones', 'POST')).toBeDefined());
         expect(JSON.parse(llamada('/api/cupones', 'POST')[1].body)).toEqual({
-            codigo: 'BIENVENIDA', tipo: 'porcentaje', valor: 15, minimoCompra: null, usosMax: null, inicio: null, fin: null, activo: true
+            codigo: 'BIENVENIDA', tipo: 'porcentaje', valor: 15, minimoCompra: null, minimoProductos: null, usosMax: null, inicio: null, fin: null, activo: true
         });
     });
 });

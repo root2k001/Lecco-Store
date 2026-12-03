@@ -31,7 +31,7 @@ const estadoCupon = (c, ahora = new Date()) => {
 
 const valorCupon = (c) => (c.tipo === 'porcentaje' ? `${Number(c.valor)} %` : `S/ ${Number(c.valor).toFixed(2)}`);
 
-const FORM_VACIO = { id: null, codigo: '', tipo: 'porcentaje', valor: '', minimoCompra: '', usosMax: '', inicio: '', fin: '', activo: true };
+const FORM_VACIO = { id: null, codigo: '', tipo: 'porcentaje', valor: '', minimoCompra: '', minimoProductos: '', usosMax: '', inicio: '', fin: '', activo: true };
 
 function FormularioCupon({ inicial, onCerrar, onGuardado }) {
   const [form, setForm] = useState(inicial);
@@ -50,6 +50,7 @@ function FormularioCupon({ inicial, onCerrar, onGuardado }) {
         tipo: form.tipo,
         valor: Number(form.valor),
         minimoCompra: form.minimoCompra === '' ? null : Number(form.minimoCompra),
+        minimoProductos: form.minimoProductos === '' ? null : Number(form.minimoProductos),
         usosMax: form.usosMax === '' ? null : Number(form.usosMax),
         inicio: inicioDelDia(form.inicio),
         fin: finDelDia(form.fin),
@@ -113,13 +114,19 @@ function FormularioCupon({ inicial, onCerrar, onGuardado }) {
           </div>
           <div className="admin-form-row">
             <div className="admin-form-group">
-              <label htmlFor="cupon-minimo">Compra mínima S/ (opcional)</label>
+              <label htmlFor="cupon-minimo">Monto mínimo de compra S/ (opcional)</label>
               <input id="cupon-minimo" type="number" min="0" step="0.01" value={form.minimoCompra} onChange={e => cambiar('minimoCompra', e.target.value)} />
+              <small className="campana-ayuda">Ej.: 100 = el carrito debe sumar S/ 100 o más.</small>
             </div>
             <div className="admin-form-group">
-              <label htmlFor="cupon-usos">Límite de usos (opcional)</label>
-              <input id="cupon-usos" type="number" min="1" step="1" value={form.usosMax} onChange={e => cambiar('usosMax', e.target.value)} />
+              <label htmlFor="cupon-productos">Mínimo de productos (opcional)</label>
+              <input id="cupon-productos" type="number" min="1" step="1" value={form.minimoProductos} onChange={e => cambiar('minimoProductos', e.target.value)} />
+              <small className="campana-ayuda">Ej.: 2 = el carrito debe llevar 2 lentes o más.</small>
             </div>
+          </div>
+          <div className="admin-form-group">
+            <label htmlFor="cupon-usos">Límite de usos (opcional)</label>
+            <input id="cupon-usos" type="number" min="1" step="1" value={form.usosMax} onChange={e => cambiar('usosMax', e.target.value)} />
           </div>
           <div className="admin-form-row">
             <div className="admin-form-group">
@@ -163,6 +170,7 @@ function AdminCupones() {
     tipo: c.tipo,
     valor: String(Number(c.valor)),
     minimoCompra: c.minimoCompra != null ? String(Number(c.minimoCompra)) : '',
+    minimoProductos: c.minimoProductos != null ? String(c.minimoProductos) : '',
     usosMax: c.usosMax != null ? String(c.usosMax) : '',
     inicio: aInputFecha(c.inicio),
     fin: aInputFecha(c.fin),
@@ -217,6 +225,7 @@ function AdminCupones() {
               const estado = estadoCupon(c);
               const condiciones = [
                 c.minimoCompra != null && `Mínimo S/ ${Number(c.minimoCompra).toFixed(2)}`,
+                c.minimoProductos != null && `Mínimo ${c.minimoProductos} producto${c.minimoProductos === 1 ? '' : 's'}`,
                 (c.inicio || c.fin) && `${c.inicio ? new Date(c.inicio).toLocaleDateString('es-PE') : '…'} – ${c.fin ? new Date(c.fin).toLocaleDateString('es-PE') : '…'}`
               ].filter(Boolean);
               return (

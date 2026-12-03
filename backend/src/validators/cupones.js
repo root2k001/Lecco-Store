@@ -11,6 +11,7 @@ const base = {
   tipo: z.enum(['porcentaje', 'monto'], { message: 'El tipo debe ser porcentaje o monto.' }),
   valor: z.coerce.number().positive('El valor debe ser mayor a 0.'),
   minimoCompra: z.coerce.number().min(0).nullable().optional(),
+  minimoProductos: z.coerce.number().int().positive('El mínimo de productos debe ser mayor a 0.').nullable().optional(),
   usosMax: z.coerce.number().int().positive('El límite de usos debe ser mayor a 0.').nullable().optional(),
   inicio: fechaOpcional,
   fin: fechaOpcional,
@@ -32,5 +33,6 @@ export const actualizarCuponSchema = z.object(base).partial().superRefine(reglas
 // Vista previa en el carrito: el descuento definitivo se recalcula al crear el pedido
 export const validarCuponSchema = z.object({
   codigo,
-  subtotal: z.coerce.number().positive('Subtotal inválido.')
+  subtotal: z.coerce.number().positive('Subtotal inválido.'),
+  unidades: z.coerce.number().int().positive('Cantidad inválida.').optional()
 });
