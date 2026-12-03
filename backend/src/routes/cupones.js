@@ -27,7 +27,7 @@ router.post('/validar', validarLimiter, async (req, res) => {
   if (!validacion.success) return res.status(400).json({ error: primerError(validacion) });
   try {
     const subtotal = new Prisma.Decimal(validacion.data.subtotal);
-    const { cupon, descuento } = await aplicarCupon(prisma, validacion.data.codigo, subtotal);
+    const { cupon, descuento } = await aplicarCupon(prisma, validacion.data.codigo, subtotal, validacion.data.unidades);
     res.json({ codigo: cupon.codigo, tipo: cupon.tipo, valor: Number(cupon.valor), descuento: Number(descuento) });
   } catch (error) {
     if (error.message?.startsWith('VALIDATION:')) return res.status(400).json({ error: error.message.slice(11) });

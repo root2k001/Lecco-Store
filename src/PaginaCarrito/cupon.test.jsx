@@ -40,6 +40,9 @@ describe('Cupón de descuento en el carrito', () => {
         renderConProviders(<Carrito />);
         await aplicar('verano10');
         expect(await screen.findByText('Descuento (VERANO10)')).toBeInTheDocument();
+        // El servidor necesita las unidades para los cupones con mínimo de productos
+        const consulta = JSON.parse(globalThis.fetch.mock.calls.find(([url]) => url === '/api/cupones/validar')[1].body);
+        expect(consulta).toMatchObject({ subtotal: 300, unidades: 2 });
         expect(screen.getByText('− S/ 30')).toBeInTheDocument();
         expect(screen.getByText('S/ 270')).toBeInTheDocument();
 

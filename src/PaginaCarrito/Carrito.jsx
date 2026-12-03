@@ -59,11 +59,11 @@ function Carrito() {
     const [validandoCupon, setValidandoCupon] = useState(false)
     const total = Math.max(subtotal - (cupon?.descuento ?? 0), 0)
 
-    const consultarCupon = async (codigo, monto) => {
+    const consultarCupon = async (codigo, monto, unidades) => {
         const res = await fetch('/api/cupones/validar', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ codigo, subtotal: monto })
+            body: JSON.stringify({ codigo, subtotal: monto, unidades })
         })
         const data = await res.json().catch(() => ({}))
         if (!res.ok) throw new Error(data.error || 'No se pudo aplicar el cupón')
@@ -76,7 +76,7 @@ function Carrito() {
         if (!codigo) return
         setValidandoCupon(true)
         try {
-            setCupon(await consultarCupon(codigo, subtotal))
+            setCupon(await consultarCupon(codigo, subtotal, cantidadTotal))
             setTextoCupon('')
         } catch (error) {
             addToast(error.message, 'error')
@@ -85,12 +85,12 @@ function Carrito() {
         }
     }
 
-    // Si cambia el carrito, el descuento se recalcula (p. ej. un porcentaje o una compra mínima)
+    // Si cambia el carrito, el descuento se recalcula (p. ej. un porcentaje, el monto mínimo o el mínimo de productos)
     const codigoCupon = cupon?.codigo
     useEffect(() => {
         if (!codigoCupon || subtotal <= 0) return
         let activo = true
-        consultarCupon(codigoCupon, subtotal)
+        consultarCupon(codigoCupon, subtotal, cantidadTotal)
             .then(nuevo => { if (activo) setCupon(nuevo) })
             .catch(error => {
                 if (!activo) return
@@ -98,9 +98,9 @@ function Carrito() {
                 addToast(error.message, 'error')
             })
         return () => { activo = false }
-        // consultarCupon y addToast no cambian el resultado: solo importan el código y el subtotal
+        // consultarCupon y addToast no cambian el resultado: solo importan el código, el subtotal y las unidades
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [codigoCupon, subtotal])
+    }, [codigoCupon, subtotal, cantidadTotal])
 
     const handleProcederPago = () => {
         // Opción A: cualquier visitante puede proceder al pago sin registrarse

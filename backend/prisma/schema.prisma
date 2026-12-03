@@ -154,7 +154,8 @@ model Cupon {
   codigo       String    @unique // en mayúsculas, p. ej. VERANO10
   tipo         String    // porcentaje | monto
   valor        Decimal   @db.Decimal(10, 2)
-  minimoCompra Decimal?  @db.Decimal(10, 2)
+  minimoCompra Decimal?  @db.Decimal(10, 2) // monto mínimo del carrito en soles
+  minimoProductos Int?   // unidades mínimas en el carrito (null = sin mínimo)
   usosMax      Int?      // null = sin límite (se cuentan los pedidos no cancelados)
   inicio       DateTime?
   fin          DateTime?

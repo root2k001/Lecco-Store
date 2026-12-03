@@ -126,6 +126,28 @@ describe('Cupones y reseñas', { skip: !urlSegura && 'define TEST_DATABASE_URL (
       assert.equal(Number(r.data.pedido.descuento), 99);
     });
 
+    it('exige un mínimo de productos (unidades) además del monto mínimo', async () => {
+      const creado = await pedir('POST', '/api/cupones', { body: { codigo: 'TRESX', tipo: 'porcentaje', valor: 10, minimoProductos: 3 }, cookie: cookieAdmin });
+      assert.equal(creado.status, 201);
+      assert.equal(creado.data.minimoProductos, 3);
+
+      // Vista previa del carrito: usa las unidades que envía
+      const pocas = await pedir('POST', '/api/cupones/validar', { body: { codigo: 'TRESX', subtotal: 100, unidades: 2 } });
+      assert.equal(pocas.status, 400);
+      assert.match(pocas.data.error, /al menos 3 productos/);
+      const justas = await pedir('POST', '/api/cupones/validar', { body: { codigo: 'TRESX', subtotal: 150, unidades: 3 } });
+      assert.equal(justas.status, 200);
+      assert.equal(justas.data.descuento, 15);
+
+      // Pedido real: el servidor cuenta las unidades de los items, no se fía del cliente
+      const dos = await comprar({ cupon: 'TRESX' }); // 2 unidades
+      assert.equal(dos.status, 400);
+      assert.match(dos.data.error, /al menos 3 productos/);
+      const tres = await pedir('POST', '/api/pedidos', { body: { items: [{ productoId, cantidad: 3 }], cupon: 'TRESX' } });
+      assert.equal(tres.status, 201);
+      assert.equal(Number(tres.data.pedido.descuento), 15);
+    });
+
     it('el límite de usos cuenta solo pedidos no cancelados', async () => {
       await pedir('POST', '/api/cupones', { body: { codigo: 'UNAVEZ', tipo: 'monto', valor: 5, usosMax: 1 }, cookie: cookieAdmin });
       const primero = await comprar({ cupon: 'UNAVEZ' });
