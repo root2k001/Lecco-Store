@@ -10,6 +10,7 @@ import AdminMensajes from './AdminMensajes';
 import AdminHistorial from './AdminHistorial';
 import AdminCampanas from './AdminCampanas';
 import AdminCupones from './AdminCupones';
+import { obtenerTodosLosProductos } from './productosAdmin';
 import AdminResenas from './AdminResenas';
 import './AdminDashboard.css';
 
@@ -26,11 +27,14 @@ function AdminDashboard() {
   async function cargarDatos() {
     setCargando(true);
     try {
-      const [resPedidos, resProductos, resHistorial] = await Promise.all([
+      const [resPedidos, todosLosProductos, resHistorial] = await Promise.all([
         fetch('/api/pedidos/admin/todos', {
           credentials: 'include'
         }),
-        fetch('/api/productos'),
+        obtenerTodosLosProductos().catch(error => {
+          console.error('Error cargando productos del panel:', error);
+          return null;
+        }),
         fetch('/api/historial', {
           credentials: 'include'
         })
@@ -42,15 +46,14 @@ function AdminDashboard() {
         return;
       }
 
-      const [dataPedidos, dataProductos, dataHistorial] = await Promise.all([
+      const [dataPedidos, dataHistorial] = await Promise.all([
         resPedidos.json(),
-        resProductos.json(),
         resHistorial.json()
       ]);
 
       if (resPedidos.ok) setPedidos(dataPedidos);
-      // La API de productos ahora devuelve { productos, total, page, totalPages }
-      if (resProductos.ok) setProductos(dataProductos.productos || dataProductos);
+      // Todas las páginas de la API (antes solo llegaba la primera: 16 productos)
+      if (todosLosProductos) setProductos(todosLosProductos);
       if (resHistorial.ok) setHistorial(dataHistorial);
     } catch (error) {
       console.error('Error cargando datos del panel:', error);
