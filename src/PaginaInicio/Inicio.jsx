@@ -1,7 +1,8 @@
 'use client';
 
-import { useState, useEffect, useRef, Suspense } from 'react';
+import { useState, useEffect, Suspense } from 'react';
 import { imagenOptimizada, ANCHO } from '../lib/imagenOptimizada.js';
+import { useCarruselArrastrable } from '../lib/useCarruselArrastrable.js';
 import Link from 'next/link';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import { useToast } from '../context/ToastContext';
@@ -71,61 +72,7 @@ function AvisoSuscripcion() {
 }
 
 function CarruselProductos({ titulo, productos, loading, enlaceRuta = '/Lentes', onSeleccionarProducto }) {
-  const pistaCarruselRef = useRef(null);
-  const [arrastrando, setArrastrando] = useState(false);
-  const estadoArrastre = useRef({
-    activo: false,
-    inicioX: 0,
-    scrollInicial: 0,
-    seMovio: false,
-  });
-
-  const manejarMouseDown = (e) => {
-    const pista = pistaCarruselRef.current;
-    if (!pista) return;
-
-    estadoArrastre.current = {
-      activo: true,
-      inicioX: e.pageX - pista.offsetLeft,
-      scrollInicial: pista.scrollLeft,
-      seMovio: false,
-    };
-    setArrastrando(true);
-  };
-
-  const manejarMouseMove = (e) => {
-    if (!estadoArrastre.current.activo) return;
-    const pista = pistaCarruselRef.current;
-    if (!pista) return;
-
-    e.preventDefault();
-    const x = e.pageX - pista.offsetLeft;
-    const distancia = x - estadoArrastre.current.inicioX;
-
-    // Si se desplazó más de 5px, se considera arrastre y no un clic normal
-    if (Math.abs(distancia) > 5) {
-      estadoArrastre.current.seMovio = true;
-    }
-
-    pista.scrollLeft = estadoArrastre.current.scrollInicial - distancia * 1.2;
-  };
-
-  const detenerArrastre = () => {
-    if (!estadoArrastre.current.activo) return;
-    estadoArrastre.current.activo = false;
-    setArrastrando(false);
-  };
-
-
-
-  // Evita que se abra el detalle del producto si el usuario estaba arrastrando
-  const manejarClickCaptura = (e) => {
-    if (estadoArrastre.current.seMovio) {
-      e.preventDefault();
-      e.stopPropagation();
-      estadoArrastre.current.seMovio = false;
-    }
-  };
+  const { pistaRef: pistaCarruselRef, arrastrando, manejadores: manejadoresArrastre } = useCarruselArrastrable();
 
   if (!loading && (!productos || productos.length === 0)) return null;
 
@@ -150,11 +97,7 @@ function CarruselProductos({ titulo, productos, loading, enlaceRuta = '/Lentes',
         ) : (
           <div
             ref={pistaCarruselRef}
-            onMouseDown={manejarMouseDown}
-            onMouseMove={manejarMouseMove}
-            onMouseUp={detenerArrastre}
-            onMouseLeave={detenerArrastre}
-            onClickCapture={manejarClickCaptura}
+            {...manejadoresArrastre}
             className={`${styles['pista-carrusel']} ${arrastrando ? styles['arrastrando'] : ''
               }`}
           >

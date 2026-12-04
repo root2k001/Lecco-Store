@@ -416,10 +416,20 @@
   scrollbar-width: none;
   scroll-behavior: smooth;
   -webkit-overflow-scrolling: touch;
+  /* Como el carrusel de colecciones de Inicio: se arrastra y encaja tarjeta a tarjeta */
+  scroll-snap-type: x mandatory;
+  cursor: grab;
+  user-select: none;
 }
 
 .favoritos-horizontal-list::-webkit-scrollbar {
   display: none;
+}
+
+.favoritos-horizontal-list.arrastrando {
+  cursor: grabbing;
+  scroll-behavior: auto;
+  scroll-snap-type: none;
 }
 
 .favorito-horizontal-card {
@@ -429,7 +439,11 @@
   flex-direction: column;
   position: relative;
   background-color: transparent;
-  cursor: pointer;
+  scroll-snap-align: start;
+}
+
+.favorito-horizontal-card img {
+  -webkit-user-drag: none;
 }
 
 .favorito-horizontal-card:hover .fav-card-imagen img {
