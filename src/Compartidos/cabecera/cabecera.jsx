@@ -11,6 +11,7 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import AuthModal from '../AuthModal/AuthModal'
 import { useModalAccesible } from '../../lib/useModalAccesible'
+import { useCarruselArrastrable } from '../../lib/useCarruselArrastrable.js'
 import { CLAVE_CAMPANAS_ACTIVAS, obtenerCampanasActivas } from '../../utils/campanasApi.js'
 
 function Cabecera() {
@@ -30,6 +31,8 @@ function Cabecera() {
 
     const toggleModal = () => setMostrarModal(!mostrarModal)
     const refModalCarrito = useModalAccesible(() => setMostrarModal(false), mostrarModal)
+    // Favoritos del carrito: mismo carrusel arrastrable que las colecciones de Inicio
+    const { pistaRef: pistaFavoritos, arrastrando: arrastrandoFavoritos, manejadores: manejadoresFavoritos } = useCarruselArrastrable()
     const toggleMenuMobile = () => setMenuMobileAbierto(!menuMobileAbierto)
     const total = carrito.reduce((acc, item) => acc + (item.price * item.quantity), 0)
 
@@ -172,7 +175,11 @@ function Cabecera() {
                         {listaFavoritos.length > 0 && (
                             <div className="carrito-favoritos-seccion">
                                 <p className="carrito-favoritos-titulo">Tus Favoritos</p>
-                                <div className="favoritos-horizontal-list">
+                                <div
+                                    ref={pistaFavoritos}
+                                    {...manejadoresFavoritos}
+                                    className={`favoritos-horizontal-list ${arrastrandoFavoritos ? 'arrastrando' : ''}`}
+                                >
                                     {listaFavoritos.map(fav => (
                                         <div key={fav.id} className="favorito-horizontal-card">
                                             <button
@@ -184,7 +191,7 @@ function Cabecera() {
                                             </button>
                                             <div className="fav-card-imagen">
                                                 {fav.img && fav.img !== 'en proceso'
-                                                    ? <img src={imagenOptimizada(fav.img, ANCHO.miniatura)} alt={fav.name} />
+                                                    ? <img src={imagenOptimizada(fav.img, ANCHO.miniatura)} alt={fav.name} draggable={false} />
                                                     : <span className="fav-card-placeholder" aria-hidden="true" />
                                                 }
                                             </div>
