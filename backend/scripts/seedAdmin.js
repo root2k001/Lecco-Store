@@ -10,7 +10,7 @@ async function makeAdmin() {
   const emailToUpgrade = process.argv[2] || process.env.ADMIN_EMAIL; // argumento o ADMIN_EMAIL de .env
 
   if (!emailToUpgrade) {
-    console.error('Por favor, proporciona el email del usuario. Ejemplo: node seedAdmin.js emilio@test.com');
+    console.error('Por favor, proporciona el email del usuario. Ejemplo: pnpm db:seed -- usuario@ejemplo.com');
     process.exit(1);
   }
 
