@@ -1,15 +1,20 @@
+/**
+ * Carga el catálogo de muestra de `public/data.json`.
+ *
+ * Borra todos los productos antes de insertar. Falla si algún pedido
+ * todavía referencia esos productos. Ejecutar desde `backend/`:
+ *   pnpm db:seed:productos
+ */
 import { PrismaClient } from '@prisma/client';
 import fs from 'fs';
 import path from 'path';
+import { fileURLToPath } from 'url';
 
 const prisma = new PrismaClient();
+const dataPath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../public/data.json');
 
 async function main() {
   console.log('Iniciando el poblado (seeding) de la base de datos...');
-
-  // Leer el archivo data.json del frontend
-  // Como ejecutaremos esto desde la carpeta "backend", ../public/data.json apunta a la carpeta correcta
-  const dataPath = path.resolve('../public/data.json');
 
   if (!fs.existsSync(dataPath)) {
     console.error(' No se encontró el archivo data.json en:', dataPath);
@@ -21,9 +26,8 @@ async function main() {
 
   console.log(` Se encontraron ${productos.length} productos en data.json.`);
 
-  // Opcional: Limpiamos la tabla primero para no duplicar si corres el script 2 veces
   await prisma.producto.deleteMany({});
-  console.log(' Tabla de productos limpiada para evitar duplicados.');
+  console.log(' Tabla de productos vaciada antes de volver a cargarla.');
 
   let insertados = 0;
   for (const prod of productos) {

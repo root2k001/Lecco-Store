@@ -28,6 +28,10 @@ backend/.env.*
 !backend/.env.example
 .DS_Store
 
+# Carpetas locales de agentes (no forman parte de la aplicación)
+.agents/
+.claude/
+
 # Configuración de editores
 .vscode/*
 !.vscode/extensions.json
