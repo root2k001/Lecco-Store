@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, Suspense } from 'react';
+import { useState, useEffect, useMemo, Suspense } from 'react';
 import { imagenOptimizada, ANCHO } from '../lib/imagenOptimizada.js';
 import { useCarruselArrastrable } from '../lib/useCarruselArrastrable.js';
 import Link from 'next/link';
@@ -15,15 +15,22 @@ import { mapearProducto } from '../PaginaCatalogo/mapearProducto.js';
 import styles from './Inicio.module.css';
 
 
-const obtenerImagenesValidas = (lista, predicado) => {
-  if (!Array.isArray(lista)) return [];
-  return lista
-    .filter((p) => predicado(p) && p.imagen && p.imagen !== 'en proceso')
-    .map((p) => p.imagen);
+// Agrupa los productos con foto por familia (primera palabra del nombre: "Satie 05" → "Satie")
+const obtenerFamilias = (lista) => {
+  const familias = new Map();
+  (Array.isArray(lista) ? lista : []).forEach((p) => {
+    const nombre = p.nombre?.trim().split(/\s+/)[0];
+    if (!nombre || !p.imagen || p.imagen === 'en proceso') return;
+    const clave = nombre.toLowerCase();
+    if (!familias.has(clave)) familias.set(clave, { clave, nombre, imagenes: [] });
+    familias.get(clave).imagenes.push(p.imagen);
+  });
+  // Primero las familias con más modelos
+  return [...familias.values()].sort((a, b) => b.imagenes.length - a.imagenes.length);
 };
 
-
-
+// Mientras no hay productos: tres tarjetas vacías que llevan al catálogo
+const FAMILIAS_VACIAS = [1, 2, 3].map((clave) => ({ clave, nombre: '', imagenes: [] }));
 
 function CategoriaCarrusel({ imagenes, fallbackClass }) {
   const [idx, setIdx] = useState(0);
@@ -155,6 +162,10 @@ function Inicio({ datosIniciales = null }) {
   // Producto abierto en el detalle (null = cerrado)
   const [productoSeleccionado, setProductoSeleccionado] = useState(null);
   const abrirDetalle = (prod) => setProductoSeleccionado(mapearProducto(prod));
+  const familias = useMemo(() => {
+    const conFoto = obtenerFamilias(todosLosProductos).slice(0, 3);
+    return conFoto.length > 0 ? conFoto : FAMILIAS_VACIAS;
+  }, [todosLosProductos]);
   // La pestaña Colección ya no existe: sus productos llevan al catálogo completo
   const router = useRouter();
   const irALentes = () => router.push('/Lentes');
@@ -229,44 +240,19 @@ function Inicio({ datosIniciales = null }) {
       <section className={styles['categorias-section']}>
         <h2 className={styles['section-title']}>Encuentra tu estilo</h2>
         <div className={styles['categorias-grid']}>
-          <Link
-            href="/Lentes"
-            className={styles['categoria-card']}
-          >
-            <CategoriaCarrusel
-              imagenes={obtenerImagenesValidas(todosLosProductos, (p) => p.genero === "unisex")}
-              fallbackClass="unisex-bg"
-            />
-            <div className={styles['categoria-info']}>
-              <span className={styles['categoria-link']}>Explorar →</span>
-            </div>
-          </Link>
-
-          <Link
-            href="/Lentes"
-            className={styles['categoria-card']}
-          >
-            <CategoriaCarrusel
-              imagenes={obtenerImagenesValidas(todosLosProductos, (p) => p.genero === "unisex")}
-              fallbackClass="unisex-bg"
-            />
-            <div className={styles['categoria-info']}>
-              <span className={styles['categoria-link']}>Explorar →</span>
-            </div>
-          </Link>
-
-          <Link
-            href="/Lentes"
-            className={styles['categoria-card']}
-          >
-            <CategoriaCarrusel
-              imagenes={obtenerImagenesValidas(todosLosProductos, (p) => p.genero === "unisex")}
-              fallbackClass="unisex-bg"
-            />
-            <div className={styles['categoria-info']}>
-              <span className={styles['categoria-link']}>Explorar →</span>
-            </div>
-          </Link>
+          {familias.map(({ clave, nombre, imagenes }) => (
+            <Link
+              key={clave}
+              href={nombre ? `/Lentes?q=${encodeURIComponent(nombre)}` : '/Lentes'}
+              className={styles['categoria-card']}
+            >
+              <CategoriaCarrusel imagenes={imagenes} fallbackClass="unisex-bg" />
+              <div className={styles['categoria-info']}>
+                <h3>{nombre}</h3>
+                <span className={styles['categoria-link']}>Explorar →</span>
+              </div>
+            </Link>
+          ))}
         </div>
       </section>
 

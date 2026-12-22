@@ -306,7 +306,6 @@
   background-color: #f0f0f0;
   width: fit-content;
   padding: 3px 10px;
-  border-radius: 4px;
 }
 
 .btn-cantidad {
@@ -726,6 +725,28 @@
 
 /* Móvil estrecho: Cuenta, Carrito y Menú deben caber en una sola línea */
 @media screen and (max-width: 480px) {
+  /* Panel del carrito: nombre, precio y quitar caben en una línea */
+  .carrito-modal .carrito-item-imagen {
+    width: 76px;
+    height: 60px;
+  }
+
+  .carrito-modal .carrito-item-info {
+    margin-left: 0;
+  }
+
+  .carrito-modal .carrito-item-acciones {
+    gap: 10px;
+  }
+
+  .carrito-modal .carrito-item-precio {
+    white-space: nowrap;
+  }
+
+  .carrito-modal .carrito-item-eliminar {
+    padding: 8px 10px;
+  }
+
   .header {
     column-gap: 12px;
   }

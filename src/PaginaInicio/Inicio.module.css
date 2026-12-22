@@ -109,9 +109,9 @@
 
 .categorias-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  grid-template-columns: repeat(3, 1fr);
   gap: 30px;
-  max-width: 1400px;
+  max-width: 1300px;
   margin: 0 auto;
 }
 
@@ -244,6 +244,23 @@
 /* ==========================================================================
    8. RESPONSIVE DESIGN (MÓVILES Y TABLETS)
    ========================================================================== */
+/* Tablet: las tres familias en una fila y los lentes completos */
+@media screen and (max-width: 1024px) {
+  .categoria-card {
+    height: 340px;
+  }
+
+  .categoria-carrusel-img {
+    object-fit: contain;
+  }
+
+  .categoria-info {
+    bottom: 0;
+    left: 0;
+    right: 0;
+  }
+}
+
 @media screen and (max-width: 768px) {
   .hero-title {
     font-size: 3.5rem;
@@ -253,21 +270,39 @@
   .hero-subtitle {
     font-size: 1rem;
   }
+
+  .categorias-section {
+    padding: 64px 5% 40px;
+  }
+
+  .section-title {
+    font-size: 1.7rem;
+    margin-bottom: 24px;
+  }
+
+  .categorias-grid {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+
 }
 
 /* ==========================================================================
 9. SECCIÓN CARRUSEL DE PRODUCTOS (ESTILO FULL-BLEED)
    ========================================================================== */
 .seccion-coleccion {
-  width: 100%;
+  width: 90%;
+  max-width: 1300px;
+  margin: 0 auto;
   padding: 20px 0;
 }
 
 .encabezado-coleccion {
+  display: flex;
   justify-content: space-between;
-  align-items: flex-end;
-  margin: 0 auto 30px;
-  padding: 0 1%;
+  align-items: baseline;
+  gap: 1rem;
+  margin-bottom: 20px;
 }
 
 .titulo-coleccion {
@@ -286,6 +321,7 @@
   text-transform: uppercase;
   border-bottom: 1px solid var(--color-primary);
   padding-bottom: 2px;
+  white-space: nowrap;
   transition: opacity 0.25s ease;
 }
 
@@ -306,8 +342,7 @@
   scrollbar-width: none;
   cursor: grab;
   user-select: none;
-
-  margin: 20px;
+  gap: 2.5rem;
 }
 
 .pista-carrusel::-webkit-scrollbar {
@@ -321,7 +356,6 @@
 }
 
 .tarjeta-coleccion {
-  margin: 20px;
   position: relative;
   flex: 0 0 17.5vw;
   min-width: 260px;
@@ -335,16 +369,6 @@
   justify-content: center;
   overflow: hidden;
   cursor: pointer; /* antes lo daba el <Link>; ahora la tarjeta abre el detalle */
-}
-
-/* Centra las tarjetas cuando son pocas (1 a 4) y se desactiva solo al haber scroll */
-.tarjeta-coleccion:first-child {
-  margin-left: auto;
-
-}
-
-.tarjeta-coleccion:last-child {
-  margin-right: auto;
 }
 
 .tarjeta-coleccion,
@@ -382,8 +406,8 @@
 .info-coleccion {
   position: absolute;
   bottom: 20px;
-  left: 24px;
-  right: 24px;
+  left: 0;
+  right: 0;
   display: flex;
   justify-content: space-between;
   align-items: baseline;
@@ -403,12 +427,7 @@
 .info-coleccion span {
   font-size: 0.78rem;
   color: var(--color-text-muted);
-  opacity: 0;
-  transition: opacity 0.25s ease;
-}
-
-.tarjeta-coleccion:hover .info-coleccion span {
-  opacity: 1;
+  white-space: nowrap;
 }
 
 .esqueleto-celda {
@@ -431,12 +450,16 @@
 }
 
 @media screen and (max-width: 768px) {
+  .pista-carrusel {
+    gap: 1.25rem;
+  }
+
   .tarjeta-coleccion {
     flex: 0 0 72vw;
   }
 
-  .info-coleccion span {
-    opacity: 1;
+  .titulo-coleccion {
+    font-size: 1.7rem;
   }
 }
 /* Accesibilidad: sin zoom continuo ni entradas animadas con "reducir movimiento" */

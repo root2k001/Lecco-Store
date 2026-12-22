@@ -62,7 +62,6 @@
     font-weight: 500;
     cursor: pointer;
     padding: 8px 20px;
-    border-radius: 30px;
     transition: all 0.3s ease;
     letter-spacing: 0.5px;
 }
@@ -78,11 +77,9 @@
 .filtro-menu-desplegable {
     background-color: #fff;
     border: 1px solid #eaeaea;
-    border-radius: 12px;
     padding: 1.5rem 2rem;
-    margin-top: -2.5rem;
+    margin-top: -1.75rem;
     margin-bottom: 3.5rem;
-    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.02);
     animation: slideDown 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94);
 }
 
@@ -104,7 +101,8 @@
     gap: 2rem;
 }
 
-.filtro-seccion-ordenar span {
+.filtro-seccion-ordenar > span {
+    min-width: 90px;
     font-size: 0.9rem;
     font-weight: 600;
     color: #111;
@@ -113,6 +111,7 @@
 
 .opciones-orden {
     display: flex;
+    flex-wrap: wrap;
     gap: 12px;
 }
 
@@ -121,7 +120,6 @@
     border: 1px solid #e0e0e0;
     color: #666;
     padding: 8px 18px;
-    border-radius: 6px;
     font-size: 0.8rem;
     font-weight: 400;
     cursor: pointer;
@@ -170,7 +168,6 @@
     border: 1px solid #e0e0e0;
     color: #444;
     padding: 7px 16px;
-    border-radius: 24px;
     font-size: 0.8rem;
     font-weight: 400;
     cursor: pointer;
@@ -239,8 +236,8 @@
 .producto-imagen-wrapper {
     width: 100%;
     aspect-ratio: 4 / 3;
-    background-color: #f0f0f0;
-    /* Color gris plano característico */
+    /* Blanco como el fondo de las fotos: un agotado no se ve como una caja gris */
+    background-color: #ffffff;
     overflow: hidden;
     position: relative;
 }
@@ -263,7 +260,7 @@
 }
 
 .producto-carta:hover .producto-imagen img {
-    transform: scale(1.08);
+    transform: scale(1.04);
     /* Zoom fino y sutil */
 }
 
@@ -330,7 +327,6 @@
     background-color: #111;
     color: #fff;
     border: none;
-    border-radius: 30px;
     font-size: 0.8rem;
     letter-spacing: 1px;
     text-transform: uppercase;
@@ -370,7 +366,6 @@
     background-color: #111;
     color: #fff;
     border: none;
-    border-radius: 30px;
     font-size: 0.8rem;
     letter-spacing: 1px;
     text-transform: uppercase;
@@ -407,7 +402,6 @@
     background: linear-gradient(90deg, #f0f0f0 25%, #e6e6e6 50%, #f0f0f0 75%);
     background-size: 200% 100%;
     animation: shimmer 1.5s infinite;
-    border-radius: 30px;
 }
 
 .skeleton-imagen {
@@ -469,15 +463,19 @@
         font-size: 1.6rem;
     }
 
+    .coleccion-header-seccion {
+        margin-bottom: 2.5rem;
+    }
+
     .filtro-barra-horizontal {
-        flex-direction: column;
-        align-items: flex-start;
         gap: 1rem;
         margin-bottom: 2.5rem;
     }
 
-    .filtro-toggle-btn {
-        align-self: flex-end;
+    .filtro-menu-desplegable {
+        margin-top: -1.25rem;
+        margin-bottom: 2.5rem;
+        padding: 1.25rem;
     }
 
     .filtro-seccion-ordenar {
@@ -503,14 +501,10 @@
 
 @media (max-width: 580px) {
     .productos {
-        grid-template-columns: 1fr;
-        gap: 4rem 0;
+        /* Dos por fila: se comparan modelos sin recorrer tanta pantalla */
+        gap: 2.25rem 1rem;
     }
 
-    .producto-imagen-wrapper {
-        aspect-ratio: 1 / 1;
-        /* Cuadrado en móviles para optimizar espacio */
-    }
 }
 
 /* ── PAGINACIÓN ──────────────────────────────────────────────────────────── */
@@ -548,7 +542,6 @@
     letter-spacing: 0.5px;
     cursor: pointer;
     transition: all 0.2s ease;
-    border-radius: 6px;
 }
 
 .paginacion-btn:hover:not(:disabled) {
@@ -575,7 +568,6 @@
     font-weight: 500;
     cursor: pointer;
     transition: all 0.2s ease;
-    border-radius: 6px;
 }
 
 .paginacion-numero:hover {
@@ -705,4 +697,24 @@
 
 .buscador-catalogo:focus-within {
     border-bottom-color: #111;
+}
+
+/* Dos columnas estrechas: nombre, precio y "Guardar" en vertical */
+@media (max-width: 580px) {
+    .producto-info {
+        padding-top: 0.75rem;
+    }
+
+    .producto-header {
+        display: contents;
+    }
+
+    .producto-precio {
+        order: 1;
+    }
+
+    .btn-favorito {
+        order: 2;
+        align-self: flex-start;
+    }
 }
