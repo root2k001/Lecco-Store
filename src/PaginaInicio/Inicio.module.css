@@ -11,132 +11,108 @@
    2. HERO SECTION (PORTADA)
    ========================================================================== */
 .hero-section {
-  position: relative;
-  height: 90vh;
-  min-height: 600px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  overflow: hidden;
-}
-
-.hero-background {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  background-image: url('/portadaInicio.jpg');
-  background-size: cover;
-  background-position: center;
-  z-index: 1;
-  animation: sutilZoom 20s infinite alternate linear;
-}
-
-.hero-overlay {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  background: linear-gradient(to bottom, rgba(0, 0, 0, 0.2), rgba(0, 0, 0, 0.5));
-  z-index: 2;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  height: calc(100vh - 80px);
+  min-height: 560px;
+  border-bottom: 1px solid var(--color-tinta);
 }
 
 .hero-content {
-  position: relative;
-  z-index: 3;
-  color: var(--color-bg-white);
-  padding: 0 20px;
-  max-width: 800px;
-  animation: fadeUp 1s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: flex-start;
+  padding: var(--margen-pagina);
+}
+
+.hero-temporada {
+  font-size: 0.85rem;
+  font-weight: 500;
 }
 
 .hero-title {
-  font-size: 5.5rem;
-  font-weight: 300;
-  letter-spacing: 12px;
-  margin-bottom: 15px;
+  font-size: 3.5rem;
+  letter-spacing: 6px;
+  line-height: 1.15;
+  margin-bottom: 36px;
   text-transform: uppercase;
-  color: var(--color-bg-white);
-}
-
-.hero-subtitle {
-  font-size: 1.3rem;
-  font-weight: 300;
-  letter-spacing: 0.04em;
-  margin-bottom: 40px;
-  opacity: 0.9;
 }
 
 .hero-btn {
   display: inline-block;
-  padding: 16px 40px;
-  background-color: rgba(255, 255, 255, 0.1);
-  backdrop-filter: blur(5px);
+  min-width: 260px;
+  padding: 19px 40px;
+  background-color: var(--color-tinta);
   color: var(--color-bg-white);
-  border: 1px solid rgba(255, 255, 255, 0.5);
-  font-size: 0.9rem;
-  font-weight: 500;
+  border: 1px solid var(--color-tinta);
+  font-size: 0.75rem;
+  font-weight: 600;
   letter-spacing: 2px;
+  text-align: center;
   text-transform: uppercase;
   text-decoration: none;
-  transition: all 0.3s ease;
+  transition: background-color 0.2s ease, color 0.2s ease;
 }
 
 .hero-btn:hover {
   background-color: var(--color-bg-white);
-  color: #000;
+  color: var(--color-tinta);
+}
+
+.hero-imagen {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: cover;
+  object-position: 50% 25%;
+  border-left: 1px solid var(--color-tinta);
 }
 
 /* ==========================================================================
    3. ENCABEZADOS DE SECCIÓN
    ========================================================================== */
 .section-title {
-  font-size: 2.2rem;
+  font-size: 1.5rem;
   font-weight: 400;
-  text-align: center;
-  margin-bottom: 50px;
+  padding: 4rem var(--margen-pagina) 1.75rem;
+  border-bottom: 1px solid var(--color-tinta);
   color: var(--color-primary);
-  letter-spacing: 1px;
+  letter-spacing: 3px;
+  text-transform: uppercase;
 }
 
 /* ==========================================================================
    4. SECCIÓN DE CATEGORÍAS
    ========================================================================== */
-.categorias-section {
-  padding: 100px 5%;
-}
-
 .categorias-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-  gap: 30px;
-  max-width: 1400px;
-  margin: 0 auto;
+  grid-template-columns: repeat(3, 1fr);
+  border-bottom: 1px solid var(--color-linea);
 }
 
 .categoria-card {
-  position: relative;
   display: block;
-  height: 450px;
   overflow: hidden;
   text-decoration: none;
   cursor: pointer;
 }
 
+.categoria-card + .categoria-card {
+  border-left: 1px solid var(--color-linea);
+}
+
 .categoria-img-placeholder {
   width: 100%;
-  height: 100%;
-  background-size: cover;
-  background-position: center;
-  transition: transform 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+  aspect-ratio: 4 / 3;
 }
 
 .categoria-carrusel-container {
-  position: absolute;
-  inset: 0;
+  position: relative;
   width: 100%;
-  height: 100%;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
 }
 
 .categoria-carrusel-img {
@@ -145,8 +121,6 @@
   left: 0;
   width: 100%;
   height: 100%;
-  max-width: 100%;
-  max-height: 450px;
   object-fit: cover;
   opacity: 0;
   transition: opacity 1.5s ease-in-out, transform 0.6s cubic-bezier(0.16, 1, 0.3, 1);
@@ -156,32 +130,28 @@
   opacity: 1;
 }
 
-.categoria-card:hover .categoria-img-placeholder,
 .categoria-card:hover .categoria-carrusel-img {
-  transform: scale(1.05);
+  transform: scale(1.03);
 }
 
 /* Fondos de respaldo mientras cargan imágenes */
 
 .unisex-bg {
-  background-color: #f1f5f9;
+  background-color: #f5f5f3;
 }
 
 .categoria-info {
-  position: absolute;
-  bottom: 30px;
-  left: 30px;
-  right: 30px;
-  background: rgba(255, 255, 255, 0.95);
-  backdrop-filter: blur(10px);
-  padding: 20px;
-  text-align: center;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  padding: 16px 18px;
+  border-top: 1px solid var(--color-border);
 }
 
 .categoria-info h3 {
-  font-size: 1.2rem;
-  font-weight: 500;
-  margin-bottom: 10px;
+  font-size: 0.95rem;
+  font-weight: 400;
   text-transform: uppercase;
   letter-spacing: 1px;
   color: var(--color-primary);
@@ -219,39 +189,47 @@
 /* ==========================================================================
    7. ANIMACIONES
    ========================================================================== */
-@keyframes sutilZoom {
-  0% {
-    transform: scale(1);
-  }
-
-  100% {
-    transform: scale(1.05);
-  }
-}
-
-@keyframes fadeUp {
-  0% {
-    opacity: 0;
-    transform: translateY(30px);
-  }
-
-  100% {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
 /* ==========================================================================
    8. RESPONSIVE DESIGN (MÓVILES Y TABLETS)
    ========================================================================== */
 @media screen and (max-width: 768px) {
-  .hero-title {
-    font-size: 3.5rem;
-    letter-spacing: 6px;
+  .hero-section {
+    grid-template-columns: 1fr;
+    height: auto;
+    min-height: auto;
+    flex-shrink: 0;
   }
 
-  .hero-subtitle {
-    font-size: 1rem;
+  /* La foto va primero; el texto y el botón, debajo */
+  .hero-imagen {
+    order: -1;
+    height: 62vh;
+    border-left: none;
+    border-bottom: 1px solid var(--color-tinta);
+  }
+
+  .hero-content {
+    gap: 1rem;
+  }
+
+  .hero-content > div,
+  .hero-btn {
+    width: 100%;
+  }
+
+  .hero-title {
+    font-size: 2.2rem;
+    letter-spacing: 4px;
+    margin-bottom: 24px;
+  }
+
+  .categorias-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .categoria-card + .categoria-card {
+    border-left: none;
+    border-top: 1px solid var(--color-linea);
   }
 }
 
@@ -260,21 +238,23 @@
    ========================================================================== */
 .seccion-coleccion {
   width: 100%;
-  padding: 20px 0;
 }
 
 .encabezado-coleccion {
+  display: flex;
   justify-content: space-between;
-  align-items: flex-end;
-  margin: 0 auto 30px;
-  padding: 0 1%;
+  align-items: baseline;
+  gap: 1rem;
+  padding: 4rem var(--margen-pagina) 1.75rem;
+  border-bottom: 1px solid var(--color-tinta);
 }
 
 .titulo-coleccion {
-  font-size: 2.2rem;
+  font-size: 1.5rem;
   font-weight: 400;
   color: var(--color-primary);
-  letter-spacing: 1px;
+  letter-spacing: 3px;
+  text-transform: uppercase;
   margin: 0;
 }
 
@@ -284,6 +264,7 @@
   font-size: 0.9rem;
   letter-spacing: 1px;
   text-transform: uppercase;
+  white-space: nowrap;
   border-bottom: 1px solid var(--color-primary);
   padding-bottom: 2px;
   transition: opacity 0.25s ease;
@@ -306,8 +287,7 @@
   scrollbar-width: none;
   cursor: grab;
   user-select: none;
-
-  margin: 20px;
+  border-bottom: 1px solid var(--color-linea);
 }
 
 .pista-carrusel::-webkit-scrollbar {
@@ -321,9 +301,9 @@
 }
 
 .tarjeta-coleccion {
-  margin: 20px;
   position: relative;
-  flex: 0 0 17.5vw;
+  flex: 0 0 25vw;
+  border-right: 1px solid var(--color-linea);
   min-width: 260px;
   aspect-ratio: 1 / 1;
   background-color: #ffffff;
@@ -335,16 +315,6 @@
   justify-content: center;
   overflow: hidden;
   cursor: pointer; /* antes lo daba el <Link>; ahora la tarjeta abre el detalle */
-}
-
-/* Centra las tarjetas cuando son pocas (1 a 4) y se desactiva solo al haber scroll */
-.tarjeta-coleccion:first-child {
-  margin-left: auto;
-
-}
-
-.tarjeta-coleccion:last-child {
-  margin-right: auto;
 }
 
 .tarjeta-coleccion,
@@ -370,7 +340,7 @@
 }
 
 .tarjeta-coleccion:hover .contenedor-imagen-coleccion img {
-  transform: scale(1.05);
+  transform: scale(1.03);
 }
 
 .marcador-imagen {
@@ -403,12 +373,7 @@
 .info-coleccion span {
   font-size: 0.78rem;
   color: var(--color-text-muted);
-  opacity: 0;
-  transition: opacity 0.25s ease;
-}
-
-.tarjeta-coleccion:hover .info-coleccion span {
-  opacity: 1;
+  white-space: nowrap;
 }
 
 .esqueleto-celda {
@@ -434,15 +399,9 @@
   .tarjeta-coleccion {
     flex: 0 0 72vw;
   }
-
-  .info-coleccion span {
-    opacity: 1;
-  }
 }
 /* Accesibilidad: sin zoom continuo ni entradas animadas con "reducir movimiento" */
 @media (prefers-reduced-motion: reduce) {
-  .hero-background,
-  .hero-content,
   .esqueleto-celda {
     animation: none;
   }
