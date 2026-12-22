@@ -52,8 +52,8 @@
   bottom: 0;
   left: 0;
   width: 60px;
-  height: 2px;
-  background-color: var(--color-accent);
+  height: 1px;
+  background-color: var(--color-tinta);
 }
 
 .nosotros-seccion p {
@@ -74,7 +74,7 @@
 
 .nosotros-seccion p a,
 .nosotros-seccion li a {
-  color: #a8873f;
+  color: var(--color-tinta);
 }
 
 .nosotros-valores {
@@ -118,8 +118,7 @@
 }
 
 .valor-card:hover {
-  border-color: var(--color-accent);
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+  border-color: var(--color-tinta);
 }
 
 .valor-card h3 {
@@ -155,7 +154,7 @@
   background-color: #fff;
   padding: 24px;
   margin-bottom: 16px;
-  border-left: 3px solid var(--color-accent);
+  border-left: 1px solid var(--color-tinta);
 }
 
 .pregunta-item h3 {

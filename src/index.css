@@ -17,7 +17,31 @@
   --color-bg-light: #fafafa;
   --color-bg-white: #ffffff;
   --color-danger: #ff4a4a;
-  --color-accent: #c9a962; /* dorado de marca */
+  --color-accent: #c9a962; /* dorado: solo en el panel de administración */
+
+  /* Neopunk silencioso: tinta, líneas de 1px y un único color señal */
+  --color-tinta: #0b0b0b;
+  --color-linea: #d4d4d2;
+  --color-linea-oscura: #3a3a3a;
+  --color-acero: #a9adb0;
+  --color-senal: #d8ff3e;
+  --margen-pagina: 2.5rem;
+  /* Marcas de mira: cuatro esquinas de 16px dibujadas como fondo */
+  --mira:
+    linear-gradient(var(--color-tinta) 0 0) 0 0 / 16px 1px,
+    linear-gradient(var(--color-tinta) 0 0) 0 0 / 1px 16px,
+    linear-gradient(var(--color-tinta) 0 0) 100% 0 / 16px 1px,
+    linear-gradient(var(--color-tinta) 0 0) 100% 0 / 1px 16px,
+    linear-gradient(var(--color-tinta) 0 0) 0 100% / 16px 1px,
+    linear-gradient(var(--color-tinta) 0 0) 0 100% / 1px 16px,
+    linear-gradient(var(--color-tinta) 0 0) 100% 100% / 16px 1px,
+    linear-gradient(var(--color-tinta) 0 0) 100% 100% / 1px 16px;
+}
+
+@media (max-width: 768px) {
+  :root {
+    --margen-pagina: 1.25rem;
+  }
 }
 
 * {
