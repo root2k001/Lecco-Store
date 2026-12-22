@@ -1,3 +1,7 @@
+// Un texto que empieza por = + - @ se ejecuta como fórmula al abrir el CSV en Excel. Nombres y
+// direcciones los escriben los clientes: el apóstrofo hace que se lea como texto.
+const sinFormula = (valor) => (typeof valor === 'string' && /^[=+\-@\t\r]/.test(valor) ? `'${valor}` : valor);
+
 /**
  * ExportCSV — Componente reutilizable para exportar datos a CSV
  * Uso: <ExportCSV data={arrayDeObjetos} headers={cabeceras} filename="archivo" />
@@ -15,7 +19,7 @@ function ExportCSV({ data, headers, filename = 'export' }) {
         let value = h.accessor(item);
         if (value === null || value === undefined) value = '';
         // Escapar comillas dobles
-        value = String(value).replace(/"/g, '""');
+        value = String(sinFormula(value)).replace(/"/g, '""');
         return `"${value}"`;
       }).join(',')
     );

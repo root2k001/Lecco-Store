@@ -65,7 +65,8 @@ function AdminPedidos({ pedidos, onReload }) {
         setMotivoCancelacion('');
         onReload();
       } else {
-        addToast('Error al actualizar el estado', 'error');
+        const data = await res.json().catch(() => null);
+        addToast(data?.error || 'Error al actualizar el estado', 'error');
       }
     } catch (error) {
       console.error(error);

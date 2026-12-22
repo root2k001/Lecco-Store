@@ -24,8 +24,9 @@ function AdminDashboard() {
   const [historial, setHistorial] = useState([]);
   const [cargando, setCargando] = useState(true);
 
-  async function cargarDatos() {
-    setCargando(true);
+  // Tras un cambio se recarga en segundo plano: así no se pierden los filtros de la pestaña
+  async function cargarDatos({ enSegundoPlano = false } = {}) {
+    if (!enSegundoPlano) setCargando(true);
     try {
       const [resPedidos, todosLosProductos, resHistorial] = await Promise.all([
         fetch('/api/pedidos/admin/todos', {
@@ -213,7 +214,7 @@ function AdminDashboard() {
           <AdminPedidos
             pedidos={pedidos}
 
-            onReload={cargarDatos}
+            onReload={() => cargarDatos({ enSegundoPlano: true })}
           />
         )}
 
@@ -221,7 +222,7 @@ function AdminDashboard() {
           <AdminProductos
             productos={productos}
 
-            onReload={cargarDatos}
+            onReload={() => cargarDatos({ enSegundoPlano: true })}
           />
         )}
 

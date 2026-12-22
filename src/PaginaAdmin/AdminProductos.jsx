@@ -127,10 +127,16 @@ function AdminProductos({ productos, onReload }) {
                     <input
                       type="number"
                       className={`stock-input ${producto.stock <= 5 ? 'stock-bajo' : ''}`}
+                      key={producto.stock}
                       defaultValue={producto.stock}
                       min="0"
                       onBlur={(e) => {
-                        const val = parseInt(e.target.value);
+                        const val = parseInt(e.target.value, 10);
+                        // Vacío o negativo: se restaura el stock real
+                        if (Number.isNaN(val) || val < 0) {
+                          e.target.value = producto.stock;
+                          return;
+                        }
                         if (val !== producto.stock) {
                           actualizarStockRapido(producto.id, val);
                         }

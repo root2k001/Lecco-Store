@@ -98,8 +98,12 @@ function FormularioDatosPersonales({ usuario, actualizarPerfil }) {
   const [nombre, setNombre] = useState(usuario.nombre || '');
   const [email, setEmail] = useState(usuario.email || '');
   const [password, setPassword] = useState('');
+  const [passwordActual, setPasswordActual] = useState('');
   const [aceptaMarketing, setAceptaMarketing] = useState(Boolean(usuario.aceptaMarketing));
   const [mensaje, setMensaje] = useState({ tipo: '', texto: '' });
+
+  // El servidor pide la contraseña actual para cambiar el correo o la contraseña
+  const cambiaAcceso = Boolean(password) || email.trim().toLowerCase() !== (usuario.email || '').toLowerCase();
 
   const handleActualizarDatos = async (e) => {
     e.preventDefault();
@@ -110,11 +114,13 @@ function FormularioDatosPersonales({ usuario, actualizarPerfil }) {
         nombre,
         email,
         password,
+        ...(cambiaAcceso ? { passwordActual } : {}),
         // Solo se envía si cambió (así no se reinicia la fecha del consentimiento)
         ...(aceptaMarketing !== Boolean(usuario.aceptaMarketing) ? { aceptaMarketing } : {})
       });
       setMensaje({ tipo: 'exito', texto: '¡Tus datos se actualizaron correctamente!' });
       setPassword('');
+      setPasswordActual('');
     } catch (error) {
       setMensaje({ tipo: 'error', texto: error.message });
     }
@@ -156,6 +162,19 @@ function FormularioDatosPersonales({ usuario, actualizarPerfil }) {
             onChange={(e) => setPassword(e.target.value)} 
           />
         </div>
+        {cambiaAcceso && (
+          <div className="form-group">
+            <label htmlFor="perfil-password-actual">Contraseña actual</label>
+            <input
+              id="perfil-password-actual"
+              type="password"
+              autoComplete="current-password"
+              value={passwordActual}
+              onChange={(e) => setPasswordActual(e.target.value)}
+              required
+            />
+          </div>
+        )}
         <label className="check-marketing">
           <input
             type="checkbox"
