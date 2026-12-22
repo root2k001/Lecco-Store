@@ -1,8 +1,9 @@
 import prisma from '../prisma.js';
+import { ESTADOS_SIN_RESERVA } from './estadosPedido.js';
 import { brevoHabilitado, sincronizarContacto, registrarEvento } from './brevoService.js';
 
 /**
- * Recalcula las estadísticas de compra de un cliente (sin pedidos cancelados)
+ * Recalcula las estadísticas de compra de un cliente (sin pedidos cancelados ni vencidos)
  * y las envía a Brevo. Nunca lanza: pensado para llamarse sin `await`.
  */
 export const sincronizarCliente = async (usuarioId, extra = {}) => {
@@ -14,7 +15,7 @@ export const sincronizarCliente = async (usuarioId, extra = {}) => {
     });
     if (!usuario) return;
 
-    const filtro = { usuarioId, estado: { not: 'cancelado' } };
+    const filtro = { usuarioId, estado: { notIn: ESTADOS_SIN_RESERVA } };
     const [resumen, ultimo] = await Promise.all([
       prisma.pedido.aggregate({ where: filtro, _count: { _all: true }, _sum: { total: true } }),
       prisma.pedido.findFirst({ where: filtro, orderBy: { creadoEn: 'desc' }, select: { creadoEn: true } })

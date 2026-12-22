@@ -199,7 +199,7 @@ function AdminCupones() {
 
       <p className="campana-ayuda campana-intro">
         El cliente escribe el código en el carrito. El descuento se calcula siempre en el servidor y el total nunca baja de S/ 1.
-        Los usos cuentan solo pedidos no cancelados.
+        Los usos cuentan solo pedidos no cancelados ni vencidos.
       </p>
 
       {error && <div className="campana-error">{error.message}</div>}
