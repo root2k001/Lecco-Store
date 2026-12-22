@@ -57,7 +57,9 @@ const DICCIONARIO_COLORES_HEX = {
     yellow: '#fbc02d',
     naranja: '#fb8c00',
     orange: '#fb8c00',
-    beige: '#f5f5dc'
+    beige: '#f5f5dc',
+    tigresa: '#8a5a2b',
+    earth: '#7b5e45'
 };
 
 // Peticiones en productosApi.js (compartidas con la precarga del servidor).
@@ -234,6 +236,9 @@ const ProductosList = ({
                     </div>
 
                     <div className="filtro-barra-horizontal">
+                        <span className="catalogo-total">
+                            {totalProductos} {totalProductos === 1 ? 'lente' : 'lentes'}
+                        </span>
                         <div className="buscador-catalogo" role="search">
                             <input
                                 type="search"
@@ -247,8 +252,9 @@ const ProductosList = ({
                         <button
                             className={`filtro-toggle-btn ${mostrarFiltrosMenu ? 'activo' : ''}`}
                             onClick={() => setMostrarFiltrosMenu(!mostrarFiltrosMenu)}
+                            aria-expanded={mostrarFiltrosMenu}
                         >
-                            Filtro
+                            Ordenar y filtrar {mostrarFiltrosMenu ? '−' : '+'}
                         </button>
                     </div>
 
@@ -342,18 +348,7 @@ const ProductosList = ({
                                                     <div className='imagen-placeholder' aria-hidden="true" />
                                                 }
                                                 {producto.stock <= 0 && (
-                                                    <div className="producto-badge-agotado" style={{
-                                                        position: 'absolute',
-                                                        top: '15px',
-                                                        left: '15px',
-                                                        background: 'rgba(0, 0, 0, 0.75)',
-                                                        color: '#fff',
-                                                        padding: '4px 10px',
-                                                        fontSize: '0.65rem',
-                                                        fontWeight: '600',
-                                                        letterSpacing: '1px',
-                                                        textTransform: 'uppercase'
-                                                    }}>
+                                                    <div className="producto-badge-agotado">
                                                         Agotado
                                                     </div>
                                                 )}

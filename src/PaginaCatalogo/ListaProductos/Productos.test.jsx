@@ -68,6 +68,16 @@ describe('Catálogo de productos', () => {
         expect(JSON.parse(localStorage.getItem('carrito-lecco'))).toHaveLength(1);
     });
 
+    it('muestra el total de lentes y abre el panel de ordenar y filtrar', async () => {
+        renderCatalogo();
+        expect(await screen.findByText('2 lentes')).toBeInTheDocument();
+        const boton = screen.getByRole('button', { name: /Ordenar y filtrar/ });
+        expect(boton).toHaveAttribute('aria-expanded', 'false');
+        fireEvent.click(boton);
+        expect(boton).toHaveAttribute('aria-expanded', 'true');
+        expect(screen.getByText('Ordenar por:')).toBeInTheDocument();
+    });
+
     it('muestra un error si la API falla', async () => {
         globalThis.fetch = vi.fn(() => Promise.resolve({ ok: false, json: () => Promise.resolve({}) }));
         renderCatalogo();

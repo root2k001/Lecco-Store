@@ -5,12 +5,10 @@
     min-height: 100vh;
     background-color: #ffffff;
     /* Fondo ultra limpio y suave */
-    padding: 5rem 5% 7rem 5%;
+    padding: 4.5rem 0 7rem;
 }
 
 .collections {
-    max-width: 1300px;
-    margin: 0 auto;
     width: 100%;
     display: flex;
     flex-direction: column;
@@ -18,8 +16,11 @@
 
 /* Cabecera de la sección */
 .coleccion-header-seccion {
-    text-align: center;
-    margin-bottom: 4rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 2rem;
+    padding: 0 var(--margen-pagina) 2.5rem;
 }
 
 .coleccion-titulo {
@@ -27,7 +28,6 @@
     font-weight: 500;
     color: #111;
     letter-spacing: 5px;
-    margin-bottom: 1rem;
     text-transform: uppercase;
 }
 
@@ -36,19 +36,27 @@
     font-weight: 300;
     color: #666;
     letter-spacing: 0.6px;
-    max-width: 650px;
-    margin: 0 auto;
+    max-width: 380px;
     line-height: 1.6;
 }
 
 /* Barra de navegación de filtros y categorías */
 .filtro-barra-horizontal {
     display: flex;
-    justify-content: flex-end;
+    align-items: stretch;
+    min-height: 50px;
+    border-top: 1px solid var(--color-tinta);
+    border-bottom: 1px solid var(--color-tinta);
+}
+
+.catalogo-total {
+    display: flex;
     align-items: center;
-    border-bottom: 1px solid #e0e0e0;
-    padding-bottom: 1.2rem;
-    margin-bottom: 3.5rem;
+    margin-right: auto;
+    padding: 0 1rem 0 var(--margen-pagina);
+    font-size: 0.85rem;
+    font-weight: 500;
+    white-space: nowrap;
 }
 
 .filtro-toggle-btn {
@@ -56,33 +64,29 @@
     align-items: center;
     gap: 8px;
     background: transparent;
-    border: 1px solid #e0e0e0;
+    border: none;
+    border-left: 1px solid var(--color-linea);
     color: #111;
+    font-family: inherit;
     font-size: 0.85rem;
     font-weight: 500;
     cursor: pointer;
-    padding: 8px 20px;
-    border-radius: 30px;
-    transition: all 0.3s ease;
+    padding: 0 var(--margen-pagina) 0 1.75rem;
+    transition: background-color 0.2s ease, color 0.2s ease;
     letter-spacing: 0.5px;
 }
 
 .filtro-toggle-btn:hover,
 .filtro-toggle-btn.activo {
-    background-color: #000;
+    background-color: var(--color-tinta);
     color: #fff;
-    border-color: #000;
 }
 
 /* Panel de filtros adicionales desplegable */
 .filtro-menu-desplegable {
     background-color: #fff;
-    border: 1px solid #eaeaea;
-    border-radius: 12px;
-    padding: 1.5rem 2rem;
-    margin-top: -2.5rem;
-    margin-bottom: 3.5rem;
-    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.02);
+    border-bottom: 1px solid var(--color-tinta);
+    padding: 1.5rem var(--margen-pagina);
     animation: slideDown 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94);
 }
 
@@ -113,6 +117,7 @@
 
 .opciones-orden {
     display: flex;
+    flex-wrap: wrap;
     gap: 12px;
 }
 
@@ -121,7 +126,7 @@
     border: 1px solid #e0e0e0;
     color: #666;
     padding: 8px 18px;
-    border-radius: 6px;
+    font-family: inherit;
     font-size: 0.8rem;
     font-weight: 400;
     cursor: pointer;
@@ -130,9 +135,9 @@
 
 .orden-btn.activo,
 .orden-btn:hover {
-    border-color: #000;
-    color: #000;
-    background-color: #f9f9f9;
+    border-color: var(--color-tinta);
+    background-color: var(--color-tinta);
+    color: #fff;
 }
 
 .filtro-divisor-secciones {
@@ -170,7 +175,7 @@
     border: 1px solid #e0e0e0;
     color: #444;
     padding: 7px 16px;
-    border-radius: 24px;
+    font-family: inherit;
     font-size: 0.8rem;
     font-weight: 400;
     cursor: pointer;
@@ -194,7 +199,6 @@
 .color-muestra {
     width: 12px;
     height: 12px;
-    border-radius: 50%;
     display: inline-block;
     flex-shrink: 0;
     transition: transform 0.2s ease;
@@ -213,9 +217,9 @@
 .productos {
     display: grid;
     grid-template-columns: repeat(4, 1fr);
-    /* Estilo exacto de Gentle Monster */
-    gap: 4.5rem 2.5rem;
+    /* Celdas unidas por líneas de 1px */
     width: 100%;
+    overflow: hidden;
 }
 
 /* Tarjeta de Producto */
@@ -228,6 +232,10 @@
     display: flex;
     flex-direction: column;
     position: relative;
+    border-right: 1px solid var(--color-linea);
+    border-bottom: 1px solid var(--color-linea);
+    /* La línea de la última columna queda fuera del borde de la pantalla */
+    margin-right: -1px;
 }
 
 .producto-carta:hover {
@@ -239,8 +247,7 @@
 .producto-imagen-wrapper {
     width: 100%;
     aspect-ratio: 4 / 3;
-    background-color: #f0f0f0;
-    /* Color gris plano característico */
+    background-color: var(--color-bg-white);
     overflow: hidden;
     position: relative;
 }
@@ -263,8 +270,31 @@
 }
 
 .producto-carta:hover .producto-imagen img {
-    transform: scale(1.08);
-    /* Zoom fino y sutil */
+    transform: scale(1.03);
+}
+
+/* Una celda doble cada dos filas, con marcas de mira */
+@media (min-width: 1025px) {
+    .producto-carta:nth-child(7n + 5) {
+        grid-column: span 2;
+    }
+
+    .producto-carta:nth-child(7n + 5) .producto-imagen-wrapper {
+        aspect-ratio: 8 / 3;
+    }
+
+    .producto-carta:nth-child(7n + 5) .producto-imagen img {
+        padding: 0 20%;
+    }
+
+    .producto-carta:nth-child(7n + 5) .producto-imagen-wrapper::after {
+        content: '';
+        position: absolute;
+        inset: 12px;
+        background: var(--mira);
+        background-repeat: no-repeat;
+        pointer-events: none;
+    }
 }
 
 .imagen-placeholder {
@@ -330,7 +360,6 @@
     background-color: #111;
     color: #fff;
     border: none;
-    border-radius: 30px;
     font-size: 0.8rem;
     letter-spacing: 1px;
     text-transform: uppercase;
@@ -370,7 +399,6 @@
     background-color: #111;
     color: #fff;
     border: none;
-    border-radius: 30px;
     font-size: 0.8rem;
     letter-spacing: 1px;
     text-transform: uppercase;
@@ -386,7 +414,6 @@
 .skeleton-title {
     height: 38px;
     width: 380px;
-    margin: 0 auto 1.2rem auto;
     background: linear-gradient(90deg, #f0f0f0 25%, #e6e6e6 50%, #f0f0f0 75%);
     background-size: 200% 100%;
     animation: shimmer 1.5s infinite;
@@ -394,8 +421,7 @@
 
 .skeleton-subtitle {
     height: 16px;
-    width: 500px;
-    margin: 0 auto;
+    width: 380px;
     background: linear-gradient(90deg, #f0f0f0 25%, #e6e6e6 50%, #f0f0f0 75%);
     background-size: 200% 100%;
     animation: shimmer 1.5s infinite;
@@ -407,12 +433,12 @@
     background: linear-gradient(90deg, #f0f0f0 25%, #e6e6e6 50%, #f0f0f0 75%);
     background-size: 200% 100%;
     animation: shimmer 1.5s infinite;
-    border-radius: 30px;
+    margin: auto var(--margen-pagina) auto auto;
 }
 
 .skeleton-imagen {
     width: 100%;
-    height: 100%;
+    aspect-ratio: 4 / 3;
     background: linear-gradient(90deg, #f0f0f0 25%, #e6e6e6 50%, #f0f0f0 75%);
     background-size: 200% 100%;
     animation: shimmer 1.5s infinite;
@@ -451,7 +477,6 @@
 @media (max-width: 1024px) {
     .productos {
         grid-template-columns: repeat(2, 1fr);
-        gap: 3.5rem 2rem;
     }
 
     .skeleton-subtitle,
@@ -462,22 +487,27 @@
 
 @media (max-width: 768px) {
     .contenido {
-        padding: 3rem 5% 5rem 5%;
+        padding: 2.25rem 0 5rem;
+    }
+
+    .coleccion-header-seccion {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0.75rem;
+        padding-bottom: 1.5rem;
     }
 
     .coleccion-titulo {
         font-size: 1.6rem;
     }
 
+    /* El buscador ocupa su propia fila bajo el total y el filtro */
     .filtro-barra-horizontal {
-        flex-direction: column;
-        align-items: flex-start;
-        gap: 1rem;
-        margin-bottom: 2.5rem;
+        flex-wrap: wrap;
     }
 
     .filtro-toggle-btn {
-        align-self: flex-end;
+        min-height: 48px;
     }
 
     .filtro-seccion-ordenar {
@@ -502,11 +532,6 @@
 }
 
 @media (max-width: 580px) {
-    .productos {
-        grid-template-columns: 1fr;
-        gap: 4rem 0;
-    }
-
     .producto-imagen-wrapper {
         aspect-ratio: 1 / 1;
         /* Cuadrado en móviles para optimizar espacio */
@@ -520,7 +545,7 @@
     align-items: center;
     gap: 16px;
     margin-top: 60px;
-    padding-bottom: 20px;
+    padding: 0 var(--margen-pagina) 20px;
 }
 
 .paginacion-info {
@@ -548,7 +573,6 @@
     letter-spacing: 0.5px;
     cursor: pointer;
     transition: all 0.2s ease;
-    border-radius: 6px;
 }
 
 .paginacion-btn:hover:not(:disabled) {
@@ -575,7 +599,6 @@
     font-weight: 500;
     cursor: pointer;
     transition: all 0.2s ease;
-    border-radius: 6px;
 }
 
 .paginacion-numero:hover {
@@ -641,20 +664,21 @@
 
 /* Ajuste sutil para producto-info */
 .producto-info {
-    padding-top: 1rem;
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
+    padding: 14px 18px;
+    border-top: 1px solid var(--color-border);
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: baseline;
+    gap: 4px 8px;
 }
 
 .producto-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
-    gap: 8px;
+    /* Nombre y "Guardar" se colocan directamente en la rejilla de .producto-info */
+    display: contents;
 }
 
 .producto-precio {
+    grid-area: 1 / 2;
     font-size: 0.88rem;
     color: #555;
     margin: 0;
@@ -663,6 +687,8 @@
 
 /* Guardar en favoritos: texto discreto, sin icono */
 .btn-favorito {
+    grid-area: 2 / 1;
+    justify-self: start;
     background: transparent;
     border: none;
     padding: 2px 0;
@@ -685,10 +711,9 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    margin-right: auto;
-    width: min(320px, 100%);
-    border-bottom: 1px solid #cfcfcf;
-    padding: 6px 2px;
+    width: 300px;
+    border-left: 1px solid var(--color-linea);
+    padding: 0 1.75rem;
     color: #666;
 }
 
@@ -704,5 +729,51 @@
 }
 
 .buscador-catalogo:focus-within {
-    border-bottom-color: #111;
+    box-shadow: inset 0 -2px 0 var(--color-tinta);
+}
+
+.producto-badge-agotado {
+    position: absolute;
+    top: 14px;
+    left: 18px;
+    padding: 3px 8px;
+    border: 1px solid var(--color-tinta);
+    background: #fff;
+    color: var(--color-tinta);
+    font-size: 0.65rem;
+    font-weight: 600;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+}
+
+@media (max-width: 768px) {
+    .buscador-catalogo {
+        order: 3;
+        width: 100%;
+        min-height: 48px;
+        padding: 0 var(--margen-pagina);
+        border-left: none;
+        border-top: 1px solid var(--color-linea);
+    }
+}
+
+/* Dos columnas estrechas: nombre, precio y "Guardar" en vertical */
+@media (max-width: 580px) {
+    .producto-info {
+        grid-template-columns: 1fr;
+        padding: 12px;
+    }
+
+    .producto-precio,
+    .btn-favorito {
+        grid-area: auto;
+    }
+
+    .btn-favorito {
+        order: 3;
+    }
+
+    .producto-precio {
+        order: 2;
+    }
 }
