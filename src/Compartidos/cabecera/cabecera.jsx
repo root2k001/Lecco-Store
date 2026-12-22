@@ -38,7 +38,7 @@ function Cabecera() {
 
 
     return (
-        <section className="header">
+        <section className={`header ${menuMobileAbierto ? 'menu-abierto' : ''}`}>
             <nav className={`navigation ${menuMobileAbierto ? 'nav-abierto' : ''}`}>
                 <ul>
                     <li>
@@ -65,6 +65,21 @@ function Cabecera() {
                         <Link href="/Nosotros" className='menu-link' onClick={() => setMenuMobileAbierto(false)}>Nosotros</Link>
                     </li>
 
+                    {/* Solo en el menú móvil: en escritorio van a la derecha de la cabecera */}
+                    {menuMobileAbierto && (!usuario ? (
+                        <li>
+                            <button className="menu-link" onClick={() => { setShowAuthModal(true); setMenuMobileAbierto(false); }}>Cuenta</button>
+                        </li>
+                    ) : (
+                        <>
+                            {usuario.rol === 'admin' && (
+                                <li><Link href="/admin" className="menu-link" onClick={() => setMenuMobileAbierto(false)}>Panel Admin</Link></li>
+                            )}
+                            <li><Link href="/perfil" className="menu-link" onClick={() => setMenuMobileAbierto(false)}>Mi perfil</Link></li>
+                            <li><button className="menu-link" onClick={() => { logout(); setMenuMobileAbierto(false); }}>Cerrar Sesión</button></li>
+                        </>
+                    ))}
+
                 </ul>
             </nav>
 
@@ -73,7 +88,7 @@ function Cabecera() {
             <nav>
                 <ul>
                     {!usuario ? (
-                        <li>
+                        <li className="solo-escritorio">
                             <button
                                 className="cabecera-accion"
                                 onClick={() => { setShowAuthModal(true); setMenuMobileAbierto(false); }}
@@ -82,7 +97,7 @@ function Cabecera() {
                             </button>
                         </li>
                     ) : (
-                        <li className="usuario-nav">
+                        <li className="usuario-nav solo-escritorio">
                             {usuario.rol === 'admin' && (
                                 <Link href="/admin" className="menu-link" style={{ color: '#3b82f6', fontWeight: 'bold' }} onClick={() => setMenuMobileAbierto(false)}>Panel Admin</Link>
                             )}
@@ -94,14 +109,14 @@ function Cabecera() {
                         <button className="cabecera-accion" onClick={() => { toggleModal(); setMenuMobileAbierto(false); }}>
                             Carrito
                             {cantidadTotal > 0 && (
-                                <span className="contador-productos">({cantidadTotal})</span>
+                                <span className="contador-productos">{cantidadTotal}</span>
                             )}
                         </button>
                     </li>
                 </ul>
             </nav>
 
-            <button className="menu-hamburguesa" onClick={toggleMenuMobile}>
+            <button className="menu-hamburguesa" onClick={toggleMenuMobile} aria-expanded={menuMobileAbierto}>
                 {menuMobileAbierto ? 'Cerrar' : 'Menú'}
             </button>
 
