@@ -121,7 +121,7 @@ describe('Pedidos: cambiar estado', () => {
 
         globalThis.fetch.mockClear();
         fireEvent.change(screen.getByDisplayValue('Pendiente'), { target: { value: 'cancelado' } });
-        fireEvent.click(screen.getByText('OK'));
+        fireEvent.click(screen.getByText('Cancelar pedido'));
         expect(screen.getByText('Por favor, ingresa un motivo para la cancelación.')).toBeInTheDocument();
         expect(globalThis.fetch).not.toHaveBeenCalled();
         expect(alerta).not.toHaveBeenCalled();

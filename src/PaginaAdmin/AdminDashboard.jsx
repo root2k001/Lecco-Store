@@ -19,6 +19,7 @@ function AdminDashboard() {
   const router = useRouter();
 
   const [activeTab, setActiveTab] = useState('dashboard');
+  const [estadoPedidos, setEstadoPedidos] = useState('todos');
   const [pedidos, setPedidos] = useState([]);
   const [productos, setProductos] = useState([]);
   const [historial, setHistorial] = useState([]);
@@ -177,7 +178,7 @@ function AdminDashboard() {
             <button
               key={tab.id}
               className={`admin-nav-item ${activeTab === tab.id ? 'active' : ''}`}
-              onClick={() => setActiveTab(tab.id)}
+              onClick={() => { setEstadoPedidos('todos'); setActiveTab(tab.id); }}
             >
               {tab.icon}
               <span>{tab.label}</span>
@@ -207,12 +208,16 @@ function AdminDashboard() {
       {/* Contenido principal */}
       <main className="admin-content">
         {activeTab === 'dashboard' && (
-          <AdminMetricas />
+          <AdminMetricas
+            pedidos={pedidos}
+            onIrA={(tab, estado = 'todos') => { setEstadoPedidos(estado); setActiveTab(tab); }}
+          />
         )}
 
         {activeTab === 'pedidos' && (
           <AdminPedidos
             pedidos={pedidos}
+            estadoInicial={estadoPedidos}
 
             onReload={() => cargarDatos({ enSegundoPlano: true })}
           />

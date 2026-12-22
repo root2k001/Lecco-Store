@@ -97,23 +97,23 @@ function AdminResenas() {
           <tbody>
             {resenas.map(r => (
               <tr key={r.id}>
-                <td>{r.producto?.nombre}</td>
-                <td>
+                <td data-label="Producto">{r.producto?.nombre}</td>
+                <td data-label="Cliente">
                   <div className="pedido-cliente">
                     <span className="pedido-cliente-nombre">{r.usuario?.nombre}</span>
                     <span className="pedido-cliente-email">{r.usuario?.email}</span>
                   </div>
                 </td>
-                <td>
+                <td data-label="Opinión">
                   <div aria-label={`${r.calificacion} de 5 estrellas`}>{'★'.repeat(r.calificacion)}{'☆'.repeat(5 - r.calificacion)}</div>
                   {r.comentario && <div className="campana-ayuda" style={{ whiteSpace: 'pre-line' }}>{r.comentario}</div>}
                 </td>
-                <td>
+                <td data-label="Estado">
                   <span className={`campana-estado-badge ${r.aprobada ? 'vigente' : 'pausada'}`}>
                     {r.aprobada ? 'Publicada' : 'Pendiente'}
                   </span>
                 </td>
-                <td>
+                <td data-label="Acciones">
                   <div className="campana-acciones">
                     {r.aprobada
                       ? <button className="btn-accion" onClick={() => moderar(r, false)}>Ocultar</button>

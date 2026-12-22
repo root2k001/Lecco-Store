@@ -3,11 +3,20 @@ import { ProductoModal, ConfirmModal } from './AdminModals';
 import ExportCSV from './ExportCSV';
 import { useToast } from '../context/ToastContext';
 
+// Igual que UMBRAL_STOCK_BAJO en el backend (stats.js)
+const STOCK_BAJO = 2;
+
 function AdminProductos({ productos, onReload }) {
   const [modalProducto, setModalProducto] = useState(null); // null = cerrado, {} = nuevo, {id,...} = editar
   const [mostrarModal, setMostrarModal] = useState(false);
   const [confirmarEliminar, setConfirmarEliminar] = useState(null);
+  const [busqueda, setBusqueda] = useState('');
   const { addToast } = useToast();
+
+  const texto = busqueda.trim().toLowerCase();
+  const visibles = texto
+    ? productos.filter(p => `${p.nombre} ${p.color || ''}`.toLowerCase().includes(texto))
+    : productos;
 
   const handleNuevo = () => {
     setModalProducto(null);
@@ -88,8 +97,22 @@ function AdminProductos({ productos, onReload }) {
         </div>
       </div>
 
-      {productos.length === 0 ? (
-        <div className="admin-empty">No hay productos registrados</div>
+      {productos.length > 0 && (
+        <div className="admin-filtros">
+          <div className="admin-search-box">
+            <input
+              type="search"
+              placeholder="Buscar por nombre o color..."
+              aria-label="Buscar productos"
+              value={busqueda}
+              onChange={e => setBusqueda(e.target.value)}
+            />
+          </div>
+        </div>
+      )}
+
+      {visibles.length === 0 ? (
+        <div className="admin-empty">{texto ? `No hay productos que coincidan con "${busqueda.trim()}"` : 'No hay productos registrados'}</div>
       ) : (
         <table className="admin-table">
           <thead>
@@ -105,28 +128,29 @@ function AdminProductos({ productos, onReload }) {
             </tr>
           </thead>
           <tbody>
-            {productos.map(producto => (
+            {visibles.map(producto => (
               <tr key={producto.id}>
-                <td>#{producto.id}</td>
-                <td>
+                <td data-label="ID">#{producto.id}</td>
+                <td data-label="Imagen">
                   <div className="producto-thumb">
                     {producto.imagen && producto.imagen !== 'en proceso' ? (
                       <img src={producto.imagen} alt={producto.nombre} />
                     ) : (
-                      <span className="thumb-placeholder">👓</span>
+                      <span className="thumb-placeholder" aria-hidden="true" />
                     )}
                   </div>
                 </td>
-                <td className="td-nombre">{producto.nombre}</td>
-                <td className="td-precio">S/ {Number(producto.precio).toLocaleString('es-PE')}</td>
-                <td>
+                <td className="td-nombre" data-label="Nombre">{producto.nombre}</td>
+                <td className="td-precio" data-label="Precio">S/ {Number(producto.precio).toLocaleString('es-PE')}</td>
+                <td data-label="Género">
                   <span className="genero-badge">{producto.genero}</span>
                 </td>
-                <td>
+                <td data-label="Stock">
                   <div className="stock-inline">
                     <input
                       type="number"
-                      className={`stock-input ${producto.stock <= 5 ? 'stock-bajo' : ''}`}
+                      className={`stock-input ${producto.stock === 0 ? 'stock-agotado' : producto.stock <= STOCK_BAJO ? 'stock-bajo' : ''}`}
+                      aria-label={`Stock de ${producto.nombre}`}
                       key={producto.stock}
                       defaultValue={producto.stock}
                       min="0"
@@ -147,15 +171,15 @@ function AdminProductos({ productos, onReload }) {
                         }
                       }}
                     />
-                    {producto.stock <= 2 && (
+                    {producto.stock <= STOCK_BAJO && (
                       <span className="stock-alerta-badge">
-                        {producto.stock === 0 ? '⚠️' : '⬇'}
+                        {producto.stock === 0 ? 'Agotado' : 'Quedan pocos'}
                       </span>
                     )}
                   </div>
                 </td>
 
-                <td>
+                <td data-label="Tipo">
                   {producto.sale
                     ? 'Sale'
                     : producto.coleccion
@@ -164,7 +188,7 @@ function AdminProductos({ productos, onReload }) {
                         ? 'Nuevos ingresos'
                         : 'General'}
                 </td>
-                <td>
+                <td data-label="Acciones">
                   <div className="acciones-btns">
                     <button
                       className="btn-accion btn-editar"
