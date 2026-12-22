@@ -25,7 +25,8 @@ const obtenerFamilias = (lista) => {
     if (!familias.has(clave)) familias.set(clave, { clave, nombre, imagenes: [] });
     familias.get(clave).imagenes.push(p.imagen);
   });
-  return [...familias.values()];
+  // Primero las familias con más modelos
+  return [...familias.values()].sort((a, b) => b.imagenes.length - a.imagenes.length);
 };
 
 // Mientras no hay productos: tres tarjetas vacías que llevan al catálogo

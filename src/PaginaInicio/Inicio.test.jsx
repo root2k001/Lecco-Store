@@ -66,7 +66,7 @@ describe('Carruseles de la página de inicio', () => {
         const conFoto = (id, nombre) => productoApi(id, nombre, { imagen: `https://ejemplo.com/${id}.jpg` });
         const base = globalThis.fetch;
         globalThis.fetch = vi.fn((url) => (url.startsWith('/api/productos?page=1&limit=50')
-            ? json({ productos: [conFoto(1, 'Satie 00'), conFoto(2, 'SATIE 05'), conFoto(3, 'Medici 08'), productoApi(4, 'Sinfoto 01'), conFoto(5, 'Lysandra 01')] })
+            ? json({ productos: [conFoto(3, 'Medici 08'), conFoto(1, 'Satie 00'), conFoto(2, 'SATIE 05'), productoApi(4, 'Sinfoto 01'), conFoto(5, 'Lysandra 01')] })
             : base(url)));
         renderInicio();
         await screen.findByRole('heading', { name: 'Satie' });
