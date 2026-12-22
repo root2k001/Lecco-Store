@@ -62,6 +62,18 @@ describe('Carruseles de la página de inicio', () => {
         tarjetas.forEach(t => expect(t.getAttribute('href')).toBe('/Lentes'));
     });
 
+    it('"Encuentra tu estilo" muestra una familia distinta por tarjeta y enlaza a su búsqueda', async () => {
+        const conFoto = (id, nombre) => productoApi(id, nombre, { imagen: `https://ejemplo.com/${id}.jpg` });
+        const base = globalThis.fetch;
+        globalThis.fetch = vi.fn((url) => (url.startsWith('/api/productos?page=1&limit=50')
+            ? json({ productos: [conFoto(3, 'Medici 08'), conFoto(1, 'Satie 00'), conFoto(2, 'SATIE 05'), productoApi(4, 'Sinfoto 01'), conFoto(5, 'Lysandra 01')] })
+            : base(url)));
+        renderInicio();
+        await screen.findByRole('heading', { name: 'Satie' });
+        const destinos = screen.getAllByRole('link', { name: /Explorar/ }).map(t => t.getAttribute('href'));
+        expect(destinos).toEqual(['/Lentes?q=Satie', '/Lentes?q=Medici', '/Lentes?q=Lysandra']);
+    });
+
     it('cada "Ver todos" lleva a la página de su carrusel', async () => {
         renderInicio();
         await screen.findByRole('button', { name: 'Ver Gafa Sale' });
