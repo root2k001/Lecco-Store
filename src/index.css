@@ -44,6 +44,14 @@ body {
 }
 
 
+/* Los controles heredan la tipografía de la tienda (el navegador les pone Arial) */
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+}
+
 h1,
 h2,
 h3 {
