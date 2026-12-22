@@ -98,7 +98,7 @@ export const FichaProducto = ({ producto }) => {
                                     className="acordeon-btn"
                                     onClick={() => setDetallesAbierto(!detallesAbierto)}
                                 >
-                                    <span>Descripcion</span>
+                                    <span>Descripción</span>
                                     <span>{detallesAbierto ? '—' : '+'}</span>
                                 </button>
                                 <div className={`acordeon-contenido ${detallesAbierto ? 'abierto' : ''}`}>

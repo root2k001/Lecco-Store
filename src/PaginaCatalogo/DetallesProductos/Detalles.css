@@ -4,13 +4,12 @@
 .modal-overlay {
     position: fixed;
     inset: 0;
-    background-color: rgba(0, 0, 0, 0.15);
+    background-color: rgba(11, 11, 11, 0.4);
     display: flex;
     justify-content: center;
     align-items: center;
     z-index: 1000;
     padding: 1.5rem;
-    backdrop-filter: blur(4px);
 }
 
 .modal-content {
@@ -24,7 +23,7 @@
     display: flex;
     flex-direction: column;
     animation: modalFadeIn 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94);
-    box-shadow: 0 30px 80px rgba(0, 0, 0, 0.1);
+    border: 1px solid var(--color-tinta);
     overflow: hidden;
 }
 
@@ -36,7 +35,7 @@
     border: none;
     background: none;
     font-size: 1.8rem;
-    color: #bbb;
+    color: var(--color-text-muted);
     cursor: pointer;
     display: flex;
     align-items: center;
@@ -84,6 +83,16 @@
     background-color: var(--color-bg-white);
 }
 
+/* Marcas de mira alrededor de cada foto */
+.carrusel-imagen-wrapper::after {
+    content: '';
+    position: absolute;
+    inset: 12px;
+    background: var(--mira);
+    background-repeat: no-repeat;
+    pointer-events: none;
+}
+
 .carrusel-imagen-wrapper img,
 .carrusel-imagen-wrapper video {
     width: 100%;
@@ -126,12 +135,12 @@
 .detalle-info-panel {
     flex: 1;
     height: 100%;
-    padding: 3.5rem 3rem 3rem;
+    padding: 4rem 0 0;
     background-color: var(--color-bg-white);
     display: flex;
     flex-direction: column;
     overflow-y: auto;
-    border-left: 1px solid var(--color-border);
+    border-left: 1px solid var(--color-tinta);
     scrollbar-width: none;
 }
 
@@ -144,6 +153,7 @@
     justify-content: space-between;
     align-items: flex-start;
     gap: 1.5rem;
+    padding: 0 var(--margen-pagina);
     margin-bottom: 0.5rem;
 }
 
@@ -181,15 +191,21 @@
     font-size: 1.1rem;
     font-weight: 500;
     color: #333;
+    padding: 0 var(--margen-pagina);
     margin-bottom: 2rem;
     letter-spacing: 0.5px;
 }
 
 .info-btn-carrito {
     font-family: inherit;
+    /* Siempre visible al pie del panel, después de los acordeones */
+    order: 1;
+    position: sticky;
+    bottom: 0;
+    flex-shrink: 0;
     width: 100%;
-    padding: 16px 0;
-    background-color: var(--color-primary);
+    padding: 20px 0;
+    background-color: var(--color-tinta);
     color: var(--color-bg-white);
     border: none;
     border-radius: 0;
@@ -199,7 +215,6 @@
     text-transform: uppercase;
     cursor: pointer;
     transition: background-color 0.25s ease;
-    margin-bottom: 3rem;
 }
 
 .info-btn-carrito:hover {
@@ -211,11 +226,12 @@
    4. ACORDEONES DESPLEGABLES
    ========================================================================== */
 .info-acordeones {
-    border-top: 1px solid var(--color-border);
+    margin-top: auto;
+    border-top: 1px solid var(--color-linea);
 }
 
 .acordeon-item {
-    border-bottom: 1px solid var(--color-border);
+    border-bottom: 1px solid var(--color-linea);
 }
 
 .acordeon-btn {
@@ -226,7 +242,7 @@
     align-items: center;
     background: none;
     border: none;
-    padding: 16px 0;
+    padding: 18px var(--margen-pagina);
     font-size: 0.7rem;
     font-weight: 600;
     letter-spacing: 1.5px;
@@ -242,7 +258,7 @@
 }
 
 .acordeon-contenido.abierto {
-    max-height: 150px;
+    max-height: 40rem;
     padding-bottom: 16px;
 }
 
@@ -251,6 +267,7 @@
     color: var(--color-text-muted);
     line-height: 1.8;
     margin: 0;
+    padding: 0 var(--margen-pagina);
     letter-spacing: 0.3px;
 }
 
@@ -311,11 +328,12 @@
     }
 
     .detalle-info-panel {
-        flex: none;
+        flex: 1 0 auto;
         height: auto;
-        padding: 2.5rem 2rem;
+        padding: 1.75rem 0 0;
+        overflow: visible;
         border-left: none;
-        border-top: 1px solid var(--color-border);
+        border-top: 1px solid var(--color-linea);
     }
 
     .info-titulo {
@@ -326,20 +344,20 @@
    7. FICHA COMPLETA (/producto/[slug]): misma ficha del modal, en página propia
    ========================================================================== */
 .ficha-pagina {
-    max-width: 1200px;
-    width: 95%;
-    height: 85vh;
-    max-height: 900px;
-    margin: 1rem auto 4rem;
+    width: 100%;
+    /* Cabecera (80px) + migas: la ficha completa cabe en la primera pantalla */
+    height: calc(100vh - 130px);
+    min-height: 560px;
+    margin: 0 0 4rem;
+    border-top: 1px solid var(--color-tinta);
+    border-bottom: 1px solid var(--color-tinta);
     background-color: var(--color-bg-white);
     display: flex;
     flex-direction: column;
 }
 
 .ficha-migas {
-    max-width: 1200px;
-    width: 95%;
-    margin: 2rem auto 0;
+    padding: 1rem var(--margen-pagina);
     font-size: 0.75rem;
     letter-spacing: 1px;
     text-transform: uppercase;
@@ -358,12 +376,12 @@
 @media (max-width: 768px) {
     .ficha-pagina {
         height: auto;
-        max-height: none;
-        width: 100%;
+        min-height: 0;
         margin: 0 0 2rem;
     }
 
-    .ficha-migas {
-        margin-top: 1rem;
+    /* Sin desplazamiento propio: el botón de compra se fija a la pantalla */
+    .ficha-pagina .detalle-producto-container {
+        overflow: visible;
     }
 }
