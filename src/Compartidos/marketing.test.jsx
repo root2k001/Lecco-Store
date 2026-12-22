@@ -140,6 +140,18 @@ describe('Consentimiento en el perfil', () => {
         expect(cuerpoDe('/api/usuarios/perfil')).not.toHaveProperty('aceptaMarketing');
     });
 
+    it('pide la contraseña actual solo si cambia el correo o la contraseña', async () => {
+        conProveedores(<Perfil />);
+        await screen.findByRole('checkbox', { name: /Recibir ofertas/ });
+        expect(screen.queryByLabelText('Contraseña actual')).toBeNull();
+
+        fireEvent.change(campo('Correo Electrónico'), { target: { value: 'nueva@test.local' } });
+        fireEvent.change(screen.getByLabelText('Contraseña actual'), { target: { value: 'Password123' } });
+        fireEvent.click(screen.getByText('Guardar Cambios'));
+        await screen.findByText('¡Tus datos se actualizaron correctamente!');
+        expect(cuerpoDe('/api/usuarios/perfil')).toMatchObject({ email: 'nueva@test.local', passwordActual: 'Password123' });
+    });
+
     it('activar la casilla envía aceptaMarketing; guardar sin cambiarla no lo envía', async () => {
         conProveedores(<Perfil />);
         const casilla = await screen.findByRole('checkbox', { name: /Recibir ofertas/ });

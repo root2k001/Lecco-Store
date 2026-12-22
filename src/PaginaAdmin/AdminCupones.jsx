@@ -230,15 +230,15 @@ function AdminCupones() {
               ].filter(Boolean);
               return (
                 <tr key={c.id}>
-                  <td><strong>{c.codigo}</strong></td>
-                  <td>{valorCupon(c)}</td>
-                  <td>{condiciones.length ? condiciones.join(' · ') : 'Sin condiciones'}</td>
-                  <td><span className={`campana-estado-badge ${estado.clase}`}>{estado.texto}</span></td>
-                  <td style={{ whiteSpace: 'nowrap' }}>
+                  <td data-label="Código"><strong>{c.codigo}</strong></td>
+                  <td data-label="Descuento">{valorCupon(c)}</td>
+                  <td data-label="Condiciones">{condiciones.length ? condiciones.join(' · ') : 'Sin condiciones'}</td>
+                  <td data-label="Estado"><span className={`campana-estado-badge ${estado.clase}`}>{estado.texto}</span></td>
+                  <td data-label="Usos" style={{ whiteSpace: 'nowrap' }}>
                     {c.usos}{c.usosMax != null ? ` / ${c.usosMax}` : ''}
                     {c.descuentoTotal > 0 && <div className="campana-ayuda">− S/ {c.descuentoTotal.toFixed(2)}</div>}
                   </td>
-                  <td>
+                  <td data-label="Acciones">
                     <div className="campana-acciones">
                       <button className="btn-accion btn-editar" onClick={() => editar(c)}>Editar</button>
                       <button className="btn-accion btn-eliminar" onClick={() => setPorEliminar(c)}>Eliminar</button>

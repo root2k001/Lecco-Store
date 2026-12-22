@@ -12,15 +12,34 @@ import { sincronizarContacto } from '../services/brevoService.js';
 
 const router = Router();
 
-// Rate limiter inteligente: bloquea por combinación de IP y Email
+// El correo se normaliza igual que en loginSchema: si no, "ana@x.pe" y " ANA@x.pe"
+// contarían como cuentas distintas y el límite se saltaría añadiendo espacios o mayúsculas
+const correoNormalizado = (req) => (typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '');
+const MENSAJE_LOGIN = { error: 'Demasiados intentos de inicio de sesión. Intenta de nuevo más tarde.' };
+
+// Límite por combinación de IP y correo
 const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 10,
-  message: { error: "Demasiados intentos de inicio de sesión. Intenta de nuevo más tarde." },
-  keyGenerator: (req) => {
-    const ipKey = ipKeyGenerator(req);
-    return req.body.email ? `${ipKey}_${req.body.email}` : ipKey;
-  }
+  message: MENSAJE_LOGIN,
+  keyGenerator: (req) => `${ipKeyGenerator(req.ip)}_${correoNormalizado(req)}`
+});
+
+// Tope por cuenta aunque se repartan los intentos entre muchas IP. Solo cuentan los fallidos.
+const loginCuentaLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 50,
+  message: MENSAJE_LOGIN,
+  skipSuccessfulRequests: true,
+  keyGenerator: (req) => `cuenta_${correoNormalizado(req)}`
+});
+
+// Perfil: evita adivinar la contraseña actual desde una sesión abierta
+const perfilLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 30,
+  message: { error: 'Demasiados cambios en poco tiempo. Intenta de nuevo más tarde.' },
+  keyGenerator: (req) => `perfil_${req.usuario.id}`
 });
 
 const registroLimiter = rateLimit({
@@ -39,7 +58,10 @@ const cookieOptions = {
 const SALT_ROUNDS = 10;
 const ACCESS_TOKEN_MS = 15 * 60 * 1000;            // 15 minutos
 const REFRESH_TOKEN_MS = 7 * 24 * 60 * 60 * 1000;  // 7 días
-const RUTA_REFRESH = '/api/usuarios/refresh';
+// Cubre /refresh y /logout: con la ruta antigua, cerrar sesión no recibía la cookie
+// y el refresh token seguía siendo válido en la BD
+const RUTA_REFRESH = '/api/usuarios';
+const RUTA_REFRESH_ANTIGUA = '/api/usuarios/refresh';
 
 // Hash de relleno: si el email no existe se compara igual, para que el tiempo de respuesta
 // no revele qué correos están registrados
@@ -54,11 +76,13 @@ const firmarAccessToken = (usuario) =>
 const enviarCookiesSesion = (res, accessToken, refreshToken) => {
   res.cookie('accessToken', accessToken, { ...cookieOptions, maxAge: ACCESS_TOKEN_MS });
   res.cookie('refreshToken', refreshToken, { ...cookieOptions, maxAge: REFRESH_TOKEN_MS, path: RUTA_REFRESH });
+  res.clearCookie('refreshToken', { ...cookieOptions, path: RUTA_REFRESH_ANTIGUA });
 };
 
 const borrarCookiesSesion = (res) => {
   res.clearCookie('accessToken', cookieOptions);
   res.clearCookie('refreshToken', { ...cookieOptions, path: RUTA_REFRESH });
+  res.clearCookie('refreshToken', { ...cookieOptions, path: RUTA_REFRESH_ANTIGUA });
 };
 
 // Registro de usuario
@@ -120,7 +144,7 @@ router.post('/registro', registroLimiter, async (req, res) => {
 });
 
 // Inicio de sesión (Login)
-router.post('/login', loginLimiter, async (req, res) => {
+router.post('/login', loginLimiter, loginCuentaLimiter, async (req, res) => {
   try {
     const result = loginSchema.safeParse(req.body);
     if (!result.success) {
@@ -253,7 +277,7 @@ router.post('/logout', async (req, res) => {
 });
 
 // Actualizar perfil de usuario (Ruta protegida)
-router.put('/perfil', verifyToken, async (req, res) => {
+router.put('/perfil', verifyToken, perfilLimiter, async (req, res) => {
   const usuarioId = req.usuario.id;
 
   try {
@@ -262,8 +286,24 @@ router.put('/perfil', verifyToken, async (req, res) => {
       return res.status(400).json({ error: result.error.issues[0]?.message || 'Datos inválidos' });
     }
 
-    const { nombre, email, password, aceptaMarketing } = result.data;
+    const { nombre, email, password, passwordActual, aceptaMarketing } = result.data;
     const dataToUpdate = {};
+
+    const usuarioActual = await prisma.usuario.findUnique({ where: { id: usuarioId } });
+    if (!usuarioActual) {
+      return res.status(404).json({ error: 'Usuario no encontrado' });
+    }
+
+    // Correo y contraseña dan el control de la cuenta: se confirma con la contraseña actual
+    const cambiaAcceso = Boolean(password) || (email !== undefined && email !== usuarioActual.email.toLowerCase());
+    if (cambiaAcceso) {
+      if (!passwordActual) {
+        return res.status(400).json({ error: 'Escribe tu contraseña actual para cambiar el correo o la contraseña.' });
+      }
+      if (!(await bcrypt.compare(passwordActual, usuarioActual.password))) {
+        return res.status(400).json({ error: 'La contraseña actual no es correcta.' });
+      }
+    }
 
     // Cambio de consentimiento de marketing (se guarda la fecha al aceptarlo)
     if (aceptaMarketing !== undefined) {
@@ -291,6 +331,18 @@ router.put('/perfil', verifyToken, async (req, res) => {
       where: { id: usuarioId },
       data: dataToUpdate
     });
+
+    // Contraseña nueva: se cierran las demás sesiones y esta continúa con tokens nuevos
+    if (password) {
+      const refreshTokenId = crypto.randomUUID();
+      await prisma.$transaction([
+        prisma.refreshToken.deleteMany({ where: { usuarioId } }),
+        prisma.refreshToken.create({
+          data: { token: refreshTokenId, usuarioId, expiraEn: new Date(Date.now() + REFRESH_TOKEN_MS) }
+        })
+      ]);
+      enviarCookiesSesion(res, firmarAccessToken(usuarioActualizado), refreshTokenId);
+    }
 
     // Brevo (fire-and-forget): nombre y, si cambió, la suscripción a la Newsletter
     sincronizarContacto({

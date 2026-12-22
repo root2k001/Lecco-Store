@@ -31,21 +31,21 @@ function AdminHistorial({ historial }) {
           <tbody>
             {historial.map(log => (
               <tr key={log.id}>
-                <td style={{ whiteSpace: 'nowrap' }}>
+                <td data-label="Fecha" style={{ whiteSpace: 'nowrap' }}>
                   {new Date(log.creadoEn).toLocaleString('es-PE')}
                 </td>
-                <td>
+                <td data-label="Administrador">
                   <div className="pedido-cliente">
                     <span className="pedido-cliente-nombre">{log.admin?.nombre || 'Admin'}</span>
                     <span className="pedido-cliente-email">{log.admin?.email || ''}</span>
                   </div>
                 </td>
-                <td>
+                <td className="celda-ancha" data-label="Acción">
                   <span className={`accion-badge ${log.accion.toLowerCase().includes('stock') ? 'badge-stock' : 'badge-pedido'}`}>
                     {log.accion}
                   </span>
                 </td>
-                <td className="td-detalle">{log.detalle}</td>
+                <td className="td-detalle celda-ancha" data-label="Detalle">{log.detalle}</td>
               </tr>
             ))}
           </tbody>

@@ -303,6 +303,9 @@ router.put('/admin/estado/:id', verifyToken, verifyAdmin, async (req, res) => {
       return res.status(404).json({ error: 'Pedido no encontrado' });
     }
 
+    // Mismo estado (doble clic): nada que cambiar, sin repetir historial ni correo
+    if (pedidoPrevio.estado === estado) return res.json(pedidoPrevio);
+
     // Ejecutar los cambios de stock y estado atómicamente
     await prisma.$transaction(async (tx) => {
       // Manejar el stock si cambia el estado respecto a "cancelado"
