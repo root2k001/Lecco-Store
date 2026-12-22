@@ -36,7 +36,7 @@ router.get('/colores', async (req, res) => {
 // Obtener todos los productos con paginación, filtros y ordenamiento (Público)
 router.get('/', async (req, res) => {
   const page = Math.max(1, parseInt(req.query.page) || 1);
-  const limit = Math.min(50, parseInt(req.query.limit) || 16); // 16 por defecto
+  const limit = Math.min(50, Math.max(1, parseInt(req.query.limit) || 16)); // 16 por defecto
   const skip = (page - 1) * limit;
 
   const where = {};
@@ -68,7 +68,8 @@ router.get('/', async (req, res) => {
   }
 
   // Filtro por color desde la base de datos (insensible a mayúsculas/minúsculas)
-  if (req.query.color && req.query.color.trim() !== '') {
+  // Con ?color=a&color=b llega un array: sin esta comprobación la ruta fallaba sin responder
+  if (typeof req.query.color === 'string' && req.query.color.trim() !== '') {
     where.color = {
       equals: req.query.color.trim(),
       mode: 'insensitive',
