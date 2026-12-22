@@ -143,6 +143,7 @@ function AdminMetricas({ pedidos = [], onIrA = () => {} }) {
                 procesando: '#3b82f6',
                 enviado: '#ec4899',
                 entregado: '#10b981',
+                vencido: '#78716c',
                 cancelado: '#ef4444'
               };
               return (

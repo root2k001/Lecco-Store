@@ -85,6 +85,7 @@ router.get('/', verifyToken, verifyAdmin, async (req, res) => {
       procesando: 0,
       enviado: 0,
       entregado: 0,
+      vencido: 0,
       cancelado: 0
     };
     let totalPedidos = 0;
