@@ -57,7 +57,9 @@ const DICCIONARIO_COLORES_HEX = {
     yellow: '#fbc02d',
     naranja: '#fb8c00',
     orange: '#fb8c00',
-    beige: '#f5f5dc'
+    beige: '#f5f5dc',
+    tigresa: '#8a5a2b',
+    earth: '#7b5e45'
 };
 
 // Peticiones en productosApi.js (compartidas con la precarga del servidor).
@@ -247,6 +249,7 @@ const ProductosList = ({
                         <button
                             className={`filtro-toggle-btn ${mostrarFiltrosMenu ? 'activo' : ''}`}
                             onClick={() => setMostrarFiltrosMenu(!mostrarFiltrosMenu)}
+                            aria-expanded={mostrarFiltrosMenu}
                         >
                             Filtro
                         </button>

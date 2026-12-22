@@ -36,7 +36,7 @@
     border: none;
     background: none;
     font-size: 1.8rem;
-    color: #bbb;
+    color: #767676;
     cursor: pointer;
     display: flex;
     align-items: center;
@@ -242,7 +242,7 @@
 }
 
 .acordeon-contenido.abierto {
-    max-height: 150px;
+    max-height: 40rem;
     padding-bottom: 16px;
 }
 
