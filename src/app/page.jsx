@@ -1,7 +1,7 @@
 import { HydrationBoundary, dehydrate } from '@tanstack/react-query';
 import Inicio from '../PaginaInicio/Inicio.jsx';
 import JsonLd from '../lib/JsonLd.jsx';
-import { apiServidor } from '../lib/apiServidor.js';
+import { apiServidor, mantenerUltimaVersionSi } from '../lib/apiServidor.js';
 import { nuevoClienteServidor, precargarComun, precargarCampanaInicio } from '../lib/precarga.js';
 import { CLAVE_CAMPANAS_ACTIVAS } from '../utils/campanasApi.js';
 import { SITE_URL, SITE_NAME, SITE_DESCRIPCION } from '../lib/sitio.js';
@@ -24,10 +24,13 @@ export default async function PaginaInicio() {
         precargarComun(qc)
     ]);
 
+    // Render dormido: Next sigue sirviendo la última versión con productos
+    mantenerUltimaVersionSi(!general, '/');
+
     const campanaDestacada = (qc.getQueryData(CLAVE_CAMPANAS_ACTIVAS) || [])[0];
     if (campanaDestacada) await precargarCampanaInicio(qc, campanaDestacada.slug);
 
-    // Sin respuesta del backend → el cliente pide los carruseles (como en la versión SPA)
+    // Sin respuesta del backend (solo en el build) → el cliente pide los carruseles
     const datosIniciales = general
         ? { general: lista(general), coleccion: lista(coleccion), sale: lista(sale) }
         : null;

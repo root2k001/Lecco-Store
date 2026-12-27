@@ -25,8 +25,15 @@ export const precargarComun = (qc) => qc.prefetchQuery({
 });
 
 // Primera página del catálogo con el orden y filtros por defecto de ProductosList
+const filtrosCatalogo = ({ sale = false, campana = null } = {}) =>
+    ({ pagina: 1, orden: 'relevante', colorSeleccionado: null, sale, campana });
+
+// true si la primera página del catálogo quedó precargada (el backend respondió)
+export const catalogoPrecargado = (qc, opciones) =>
+    qc.getQueryState(claveProductos(filtrosCatalogo(opciones)))?.status === 'success';
+
 export const precargarCatalogo = (qc, { sale = false, campana = null } = {}) => {
-    const filtros = { pagina: 1, orden: 'relevante', colorSeleccionado: null, sale, campana };
+    const filtros = filtrosCatalogo({ sale, campana });
     return Promise.all([
         precargarComun(qc),
         qc.prefetchQuery({ queryKey: CLAVE_COLORES, queryFn: () => conLimite(obtenerColores(BACKEND_URL)) }),

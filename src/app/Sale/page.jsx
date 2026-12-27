@@ -1,6 +1,7 @@
 import { HydrationBoundary, dehydrate } from '@tanstack/react-query';
 import Sale from '../../PaginaCatalogo/Sale.jsx';
-import { nuevoClienteServidor, precargarCatalogo } from '../../lib/precarga.js';
+import { nuevoClienteServidor, precargarCatalogo, catalogoPrecargado } from '../../lib/precarga.js';
+import { mantenerUltimaVersionSi } from '../../lib/apiServidor.js';
 
 export const revalidate = 60;
 
@@ -14,6 +15,8 @@ export const metadata = {
 export default async function PaginaSale() {
     const qc = nuevoClienteServidor();
     await precargarCatalogo(qc, { sale: true });
+    // Render dormido: Next sigue sirviendo la última versión con productos
+    mantenerUltimaVersionSi(!catalogoPrecargado(qc, { sale: true }), '/Sale');
     return (
         <HydrationBoundary state={dehydrate(qc)}>
             <Sale />

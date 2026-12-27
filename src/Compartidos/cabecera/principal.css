@@ -105,6 +105,37 @@
   width: 100%;
 }
 
+/* Escritorio: el menú nunca se monta sobre el logo.
+   Las columnas laterales pueden encogerse (minmax(0, 1fr)) y, si no hay sitio
+   (p. ej. con una pestaña de campaña activa), los enlaces pasan a una segunda línea. */
+@media screen and (min-width: 851px) {
+  .header {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    column-gap: 24px;
+  }
+
+  .navigation ul {
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+}
+
+/* Pantallas medianas (unos 850 a 1280 px): menú y logo más compactos */
+@media screen and (min-width: 851px) and (max-width: 1280px) {
+  .navigation ul {
+    column-gap: 18px;
+  }
+
+  .menu-link {
+    letter-spacing: 0.8px;
+  }
+
+  .logo {
+    font-size: 2rem;
+    letter-spacing: 3px;
+  }
+}
+
 /* ==========================================================================
    3. ICONOS, CARRITO Y CONTADORES
    ========================================================================== */

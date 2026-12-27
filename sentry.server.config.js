@@ -8,6 +8,8 @@ if (dsn) {
         dsn,
         environment: process.env.VERCEL_ENV || process.env.NODE_ENV,
         tracesSampleRate: 0.2,
+        // Aviso esperado cuando Render está dormido: Next mantiene la última página buena
+        ignoreErrors: ['BackendDormidoError', /^Backend dormido/],
         dataCollection: { userInfo: false, cookies: false, httpBodies: [] }
     });
 }

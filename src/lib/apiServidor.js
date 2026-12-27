@@ -32,3 +32,23 @@ export async function apiServidorEstricto(ruta, { revalidate = 60 } = {}) {
     if (!res.ok) throw new Error(`Backend respondió ${res.status} en ${ruta}`);
     return res.json();
 }
+
+/**
+ * Render (plan gratuito) se duerme tras unos minutos sin visitas y tarda en despertar.
+ * Si una regeneración ISR no recibe datos, lanzar este error hace que Next siga
+ * sirviendo la última versión buena de la página en vez de guardar una vacía
+ * (que obligaba al navegador a esperar a que Render despierte).
+ * Durante `next build` no se lanza: sin backend (CI) la página se genera vacía como antes.
+ */
+export class BackendDormidoError extends Error {
+    constructor(ruta) {
+        super(`Backend dormido: sin datos para ${ruta}, se mantiene la última versión de la página`);
+        this.name = 'BackendDormidoError';
+    }
+}
+
+export const enBuild = () => process.env.NEXT_PHASE === 'phase-production-build';
+
+export function mantenerUltimaVersionSi(sinDatos, ruta) {
+    if (sinDatos && !enBuild()) throw new BackendDormidoError(ruta);
+}

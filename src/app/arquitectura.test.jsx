@@ -10,6 +10,7 @@ import path from 'node:path';
 import nextConfig from '../../next.config.mjs';
 import { BACKEND_URL } from '../lib/backendUrl.js';
 import { renderRuta, renderConProviders } from '../test/renderRuta.jsx';
+import { BackendDormidoError } from '../lib/apiServidor.js';
 
 const json = (data, ok = true, status = ok ? 200 : 404) => Promise.resolve({
     ok, status, headers: { get: () => 'application/json' }, json: () => Promise.resolve(data)
@@ -108,15 +109,28 @@ describe('Precarga en el servidor', () => {
         expect(urlsCliente().filter(u => u.startsWith('/api/productos?'))).toEqual([]);
     });
 
-    it('si el backend no responde, la página se renderiza igual y el cliente pide los datos', async () => {
+    it('en el build, si el backend no responde, la página se genera igual y el cliente pide los datos', async () => {
+        process.env.NEXT_PHASE = 'phase-production-build';
+        try {
+            globalThis.fetch = mockBackend({ fallo: true });
+            const { default: PaginaLentes } = await import('./Lentes/page.jsx');
+            const elemento = await PaginaLentes();
+
+            globalThis.fetch = mockBackend();
+            renderConProviders(elemento);
+            expect(await screen.findByText('Gafa Aviador')).toBeInTheDocument();
+            expect(urlsCliente().some(u => u.startsWith('/api/productos?'))).toBe(true);
+        } finally {
+            delete process.env.NEXT_PHASE;
+        }
+    });
+
+    it('en producción, si Render está dormido, la regeneración falla y Next conserva la última página con productos', async () => {
         globalThis.fetch = mockBackend({ fallo: true });
         const { default: PaginaLentes } = await import('./Lentes/page.jsx');
-        const elemento = await PaginaLentes();
-
-        globalThis.fetch = mockBackend();
-        renderConProviders(elemento);
-        expect(await screen.findByText('Gafa Aviador')).toBeInTheDocument();
-        expect(urlsCliente().some(u => u.startsWith('/api/productos?'))).toBe(true);
+        const { default: PaginaInicio } = await import('./page.jsx');
+        await expect(PaginaLentes()).rejects.toThrow(BackendDormidoError);
+        await expect(PaginaInicio()).rejects.toThrow(BackendDormidoError);
     });
 
     it('/Sale sigue pidiendo solo productos en oferta', async () => {
