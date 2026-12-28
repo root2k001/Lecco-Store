@@ -9,6 +9,8 @@ router.get('/', verifyToken, verifyAdmin, async (req, res) => {
   try {
     const historial = await prisma.historialCambios.findMany({
       orderBy: { creadoEn: 'desc' },
+      // La tabla solo crece: se devuelven los cambios más recientes para no cargar todo cada vez
+      take: 500,
       include: {
         admin: {
           select: {

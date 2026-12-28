@@ -75,4 +75,13 @@ describe('Página de resultado de pago', () => {
         expect(await screen.findByText('No se completó el pago')).toBeInTheDocument();
         expect(screen.getByText('Coordinar por WhatsApp').getAttribute('href')).toContain('pedido%20%2377');
     });
+
+    it('si Mercado Pago lo rechaza por seguridad, explica qué hacer', async () => {
+        globalThis.fetch = vi.fn((url) => url === '/api/pedidos/pago/confirmar'
+            ? json({ pedidoId: 15, estadoPago: 'rechazado', estado: 'pendiente', detalle: 'cc_rejected_high_risk' })
+            : json({}, false, 401));
+        renderResultado('?payment_id=191348673907&status=rejected&external_reference=15');
+        expect(await screen.findByText(/no aprobó el pago por seguridad/)).toBeInTheDocument();
+        expect(screen.getByText('Coordinar por WhatsApp')).toBeInTheDocument();
+    });
 });

@@ -15,7 +15,7 @@
 .auth-modal-content {
     background-color: #fff;
     padding: 30px;
-    border-radius: 12px;
+    border-radius: 0;
     width: 90%;
     max-width: 400px;
     position: relative;
@@ -23,10 +23,7 @@
     animation: slideUp 0.3s ease-out;
 }
 
-@keyframes slideUp {
-    from { transform: translateY(30px); opacity: 0; }
-    to { transform: translateY(0); opacity: 1; }
-}
+
 
 .btn-close-modal {
     position: absolute;
@@ -61,7 +58,7 @@
     background-color: #ffeded;
     color: #ff4a4a;
     padding: 10px;
-    border-radius: 6px;
+    border-radius: 0;
     margin-bottom: 15px;
     font-size: 14px;
     text-align: center;
@@ -88,7 +85,7 @@
 .form-group input {
     padding: 10px 12px;
     border: 1px solid #ccc;
-    border-radius: 6px;
+    border-radius: 0;
     font-size: 15px;
     transition: border-color 0.2s;
 }
@@ -103,7 +100,7 @@
     color: #fff;
     border: none;
     padding: 12px;
-    border-radius: 6px;
+    border-radius: 0;
     font-size: 16px;
     font-weight: 600;
     cursor: pointer;
@@ -154,4 +151,15 @@
   width: auto;
   margin-top: 2px;
   accent-color: #1a1a1a;
+}
+
+/* Recuperar contraseña: aviso de enlace enviado */
+.auth-exito {
+    background-color: #f0fdf4;
+    color: #166534;
+    padding: 10px;
+    border-radius: 0;
+    margin-bottom: 15px;
+    font-size: 14px;
+    text-align: center;
 }

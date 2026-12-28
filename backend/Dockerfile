@@ -36,5 +36,5 @@ CMD ["sh", "-c", "pnpm db:migrate && pnpm dev"]
 # ==========================================
 FROM base AS production
 ENV NODE_ENV=production
-CMD ["node", "server.js"]
+CMD ["node", "--import", "./instrument.js", "server.js"]
 

@@ -1,6 +1,7 @@
 'use client'
 
 import './Detalles.css'
+import { imagenOptimizada, ANCHO } from '../../lib/imagenOptimizada.js'
 import { useCarrito } from '../../context/CarritoContext'
 import { useFavoritos } from '../../context/FavoritosContext'
 import { useState } from 'react'
@@ -32,7 +33,7 @@ export const FichaProducto = ({ producto }) => {
                                 <div className="carrusel-imagen-wrapper" key={index}>
                                     {item.type === 'image' ? (
                                         <img
-                                            src={item.url}
+                                            src={imagenOptimizada(item.url, ANCHO.detalle)}
                                             alt={`${producto.name} - Vista ${index + 1}`}
                                             style={producto.stock <= 0 ? { opacity: 0.6 } : {}}
                                         />
@@ -55,7 +56,7 @@ export const FichaProducto = ({ producto }) => {
                                 </div>
                             ))
                         ) : (
-                            <div className="detalle-imagen-placeholder">👓</div>
+                            <div className="detalle-imagen-placeholder" aria-hidden="true" />
                         )}
                     </div>
 
@@ -68,9 +69,7 @@ export const FichaProducto = ({ producto }) => {
                                 onClick={() => toggleFavorito(producto)}
                                 title={esFavorito(producto.id) ? "Quitar de favoritos" : "Guardar en favoritos"}
                             >
-                                <svg viewBox="0 0 24 24" className="bookmark-icono">
-                                    <path d="M17 3H7c-1.1 0-2 .9-2 2v16l7-3 7 3V5c0-1.1-.9-2-2-2z" />
-                                </svg>
+                                {esFavorito(producto.id) ? 'Guardado' : 'Guardar'}
                             </button>
                         </div>
 
@@ -99,7 +98,7 @@ export const FichaProducto = ({ producto }) => {
                                     className="acordeon-btn"
                                     onClick={() => setDetallesAbierto(!detallesAbierto)}
                                 >
-                                    <span>Descripcion</span>
+                                    <span>Descripción</span>
                                     <span>{detallesAbierto ? '—' : '+'}</span>
                                 </button>
                                 <div className={`acordeon-contenido ${detallesAbierto ? 'abierto' : ''}`}>
@@ -137,7 +136,7 @@ const DetalleProducto = ({ producto, onCerrar }) => {
     return (
         <div className="modal-overlay" onClick={onCerrar}>
             <div className="modal-content" onClick={(e) => e.stopPropagation()}>
-                <button className="modal-cerrar" onClick={onCerrar}>×</button>
+                <button className="modal-cerrar" onClick={onCerrar} aria-label="Cerrar">×</button>
                 <FichaProducto producto={producto} />
             </div>
         </div>

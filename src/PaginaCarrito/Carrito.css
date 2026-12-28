@@ -26,13 +26,6 @@
   text-transform: uppercase;
 }
 
-.carrito-vacio-icono {
-  font-size: 3rem;
-  display: block;
-  margin-bottom: 20px;
-  opacity: 0.3;
-}
-
 .carrito-contenido {
   display: grid;
   grid-template-columns: 1fr 400px;
@@ -119,8 +112,8 @@
 }
 
 .carrito-item-imagen .imagen-placeholder {
-  font-size: 2.5rem;
-  opacity: 0.15;
+  width: 100%;
+  height: 100%;
 }
 
 .carrito-item-info {
@@ -200,12 +193,14 @@
   display: flex;
   align-items: center;
   gap: 28px;
+  margin-left: 20px;
 }
 
 .carrito-item-precio {
   font-size: 1.15rem;
   font-weight: 500;
   color: #111;
+  white-space: nowrap;
 }
 
 .carrito-item-eliminar {
@@ -436,4 +431,83 @@
     background-color: #111;
     border-color: #111;
     color: #fff;
+}
+
+/* Cupón de descuento */
+.carrito-resumen-item.descuento {
+  color: #27ae60;
+}
+
+.cupon-quitar {
+  margin-left: 6px;
+  border: none;
+  background: none;
+  color: #999;
+  cursor: pointer;
+  font-size: 1rem;
+  line-height: 1;
+}
+
+.cupon-quitar:hover {
+  color: #111;
+}
+
+.cupon-form {
+  display: flex;
+  gap: 8px;
+  margin: 20px 0 4px;
+}
+
+.cupon-form input {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid #ddd;
+  border-radius: 0;
+  font: inherit;
+  font-size: 0.85rem;
+  letter-spacing: 1px;
+}
+
+.cupon-form button {
+  padding: 10px 16px;
+  border: 1px solid #111;
+  border-radius: 0;
+  background: #fff;
+  color: #111;
+  font-size: 0.8rem;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.cupon-form button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* Móvil: foto y nombre arriba; cantidad, precio y quitar debajo */
+@media (max-width: 600px) {
+  .carrito-lista .carrito-item {
+    flex-wrap: wrap;
+    row-gap: 16px;
+  }
+
+  .carrito-lista .carrito-item-info {
+    flex: 1 0 calc(100% - 140px);
+    margin-left: 20px;
+  }
+
+  .carrito-lista .carrito-item-cantidad-control {
+    margin-top: 0;
+  }
+
+  .carrito-lista .carrito-item-acciones {
+    gap: 16px;
+    margin-left: auto;
+  }
+
+  .carrito-resumen {
+    padding: 28px 20px;
+  }
 }

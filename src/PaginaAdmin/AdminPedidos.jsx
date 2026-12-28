@@ -1,5 +1,8 @@
 import { useState, useMemo, Fragment } from 'react';
 import ExportCSV from './ExportCSV';
+import { enlaceWhatsAppCliente } from './pedidosAdmin';
+import { etiquetaMotivoAdmin } from '../lib/motivosPago.js';
+import { useToast } from '../context/ToastContext';
 
 // Colores del estado de pago (solo aplica a pedidos con Mercado Pago)
 const ESTADO_PAGO_COLORES = {
@@ -21,17 +24,24 @@ function CeldaPago({ pedido }) {
       <span style={{ fontSize: '11px', padding: '1px 6px', borderRadius: '8px', width: 'fit-content', color: c.color, background: c.bg }}>
         {pedido.estadoPago}
       </span>
+      {pedido.estadoPago === 'rechazado' && pedido.mpDetalleEstado && (
+        <span style={{ fontSize: '11px', color: '#991b1b' }} title={pedido.mpDetalleEstado}>
+          {etiquetaMotivoAdmin(pedido.mpDetalleEstado)}
+        </span>
+      )}
     </div>
   );
 }
 
-function AdminPedidos({ pedidos, onReload }) {
+function AdminPedidos({ pedidos, onReload, estadoInicial = 'todos' }) {
   const [busqueda, setBusqueda] = useState('');
-  const [filtroEstado, setFiltroEstado] = useState('todos');
+  const [filtroEstado, setFiltroEstado] = useState(estadoInicial);
   const [expandido, setExpandido] = useState(null);
   
   const [cancelandoId, setCancelandoId] = useState(null);
   const [motivoCancelacion, setMotivoCancelacion] = useState('');
+  const [guardando, setGuardando] = useState(false);
+  const { addToast } = useToast();
 
   const pedidosFiltrados = useMemo(() => {
     return pedidos.filter(p => {
@@ -45,13 +55,14 @@ function AdminPedidos({ pedidos, onReload }) {
   }, [pedidos, busqueda, filtroEstado]);
 
   const actualizarEstado = async (id, nuevoEstado, motivo = null) => {
+    // Un doble clic enviaba el cambio dos veces (historial y correo repetidos)
+    if (guardando) return;
+    setGuardando(true);
     try {
       const res = await fetch(`/api/pedidos/admin/estado/${id}`, {
         method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
+        headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
-        },
         body: JSON.stringify({ estado: nuevoEstado, motivo })
       });
       if (res.ok) {
@@ -59,10 +70,14 @@ function AdminPedidos({ pedidos, onReload }) {
         setMotivoCancelacion('');
         onReload();
       } else {
-        alert('Error al actualizar el estado');
+        const data = await res.json().catch(() => null);
+        addToast(data?.error || 'Error al actualizar el estado', 'error');
       }
     } catch (error) {
       console.error(error);
+      addToast('No se pudo conectar con el servidor', 'error');
+    } finally {
+      setGuardando(false);
     }
   };
 
@@ -76,7 +91,7 @@ function AdminPedidos({ pedidos, onReload }) {
 
   const confirmarCancelacion = (pedidoId) => {
     if (!motivoCancelacion.trim()) {
-      alert("Por favor, ingresa un motivo para la cancelación.");
+      addToast('Por favor, ingresa un motivo para la cancelación.', 'error');
       return;
     }
     actualizarEstado(pedidoId, 'cancelado', motivoCancelacion);
@@ -91,11 +106,14 @@ function AdminPedidos({ pedidos, onReload }) {
     { label: 'ID', accessor: p => p.id },
     { label: 'Cliente', accessor: p => p.usuario?.nombre || '' },
     { label: 'Email', accessor: p => p.usuario?.email || '' },
-    { label: 'Fecha', accessor: p => new Date(p.creadoEn).toLocaleDateString() },
+    { label: 'Fecha', accessor: p => new Date(p.creadoEn).toLocaleDateString('es-PE') },
     { label: 'Total', accessor: p => p.total },
+    { label: 'Cupón', accessor: p => p.cuponCodigo || '' },
+    { label: 'Descuento', accessor: p => Number(p.descuento ?? 0) },
     { label: 'Estado', accessor: p => p.estado },
     { label: 'Método de pago', accessor: p => p.metodoPago || 'whatsapp' },
     { label: 'Estado de pago', accessor: p => (p.metodoPago === 'mercadopago' ? p.estadoPago : '') },
+    { label: 'Motivo del pago', accessor: p => (p.metodoPago === 'mercadopago' ? etiquetaMotivoAdmin(p.mpDetalleEstado) || '' : '') },
     { label: 'Dirección', accessor: p => p.direccion || '' },
     { label: 'Ciudad', accessor: p => p.ciudad || '' }
   ];
@@ -136,7 +154,7 @@ function AdminPedidos({ pedidos, onReload }) {
       {pedidosFiltrados.length === 0 ? (
         <div className="admin-empty">No se encontraron pedidos</div>
       ) : (
-        <table className="admin-table">
+        <table className="admin-table tabla-pedidos">
           <thead>
             <tr>
               <th>ID</th>
@@ -157,8 +175,8 @@ function AdminPedidos({ pedidos, onReload }) {
                   className={`admin-row-clickable ${expandido === pedido.id ? 'row-expanded' : ''}`}
                   onClick={() => setExpandido(expandido === pedido.id ? null : pedido.id)}
                 >
-                  <td>#{pedido.id}</td>
-                  <td>
+                  <td data-label="Pedido">#{pedido.id}</td>
+                  <td data-label="Cliente">
                     <div className="pedido-cliente">
                       {pedido.usuario ? (
                         <>
@@ -166,21 +184,39 @@ function AdminPedidos({ pedidos, onReload }) {
                           <span className="pedido-cliente-email">{pedido.usuario.email}</span>
                         </>
                       ) : (
-                        <span className="pedido-cliente-invitado" style={{ color: '#f59e0b', fontWeight: '600', fontSize: '12px' }}>
-                          📦 Invitado
+                        <span className="pedido-cliente-nombre">
+                          Invitado
                         </span>
                       )}
                     </div>
                   </td>
-                  <td>{pedido.telefono || '—'}</td>
-                  <td>{new Date(pedido.creadoEn).toLocaleDateString()}</td>
-                  <td className="td-precio">S/ {Number(pedido.total).toLocaleString('es-PE')}</td>
-                  <td>{pedido.direccion ? `${pedido.direccion}, ${pedido.ciudad}` : '—'}</td>
-                  <td><CeldaPago pedido={pedido} /></td>
-                  <td>
+                  <td data-label="Teléfono">
+                    {pedido.telefono || '—'}
+                    {enlaceWhatsAppCliente(pedido) && (
+                      <div>
+                        <a
+                          className="pedido-whatsapp"
+                          href={enlaceWhatsAppCliente(pedido)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={e => e.stopPropagation()}
+                        >
+                          Escribir por WhatsApp
+                        </a>
+                      </div>
+                    )}
+                  </td>
+                  <td data-label="Fecha">{new Date(pedido.creadoEn).toLocaleDateString('es-PE')}</td>
+                  <td className="td-precio" data-label="Total">
+                    S/ {Number(pedido.total).toLocaleString('es-PE')}
+                    {pedido.cuponCodigo && <div className="pedido-cliente-email">{pedido.cuponCodigo} − S/ {Number(pedido.descuento).toLocaleString('es-PE')}</div>}
+                  </td>
+                  <td data-label="Dirección">{pedido.direccion ? `${pedido.direccion}, ${pedido.ciudad}` : '—'}</td>
+                  <td data-label="Pago"><CeldaPago pedido={pedido} /></td>
+                  <td data-label="Estado">
                     <span className={`estado-badge ${pedido.estado}`}>{pedido.estado}</span>
                   </td>
-                  <td onClick={e => e.stopPropagation()}>
+                  <td data-label="Cambiar estado" onClick={e => e.stopPropagation()}>
                     {cancelandoId === pedido.id ? (
                       <div className="admin-cancel-box" style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
                         <input 
@@ -192,13 +228,15 @@ function AdminPedidos({ pedidos, onReload }) {
                           autoFocus
                         />
                         <div style={{ display: 'flex', gap: '5px' }}>
-                          <button onClick={() => confirmarCancelacion(pedido.id)} style={{ padding: '2px 6px', fontSize: '11px', background: '#ef4444', color: 'white', border: 'none', borderRadius: '3px', cursor: 'pointer' }}>OK</button>
-                          <button onClick={abortarCancelacion} style={{ padding: '2px 6px', fontSize: '11px', background: '#94a3b8', color: 'white', border: 'none', borderRadius: '3px', cursor: 'pointer' }}>X</button>
+                          <button disabled={guardando} onClick={() => confirmarCancelacion(pedido.id)} style={{ padding: '2px 6px', fontSize: '11px', background: '#ef4444', color: 'white', border: 'none', borderRadius: '3px', cursor: 'pointer' }}>Cancelar pedido</button>
+                          <button onClick={abortarCancelacion} style={{ padding: '2px 6px', fontSize: '11px', background: '#94a3b8', color: 'white', border: 'none', borderRadius: '3px', cursor: 'pointer' }}>Volver</button>
                         </div>
                       </div>
                     ) : (
                       <select
                         className="admin-select-sm"
+                        aria-label={`Cambiar estado del pedido #${pedido.id}`}
+                        disabled={guardando}
                         value={pedido.estado}
                         onChange={(e) => handleSelectChange(pedido.id, e.target.value)}
                       >
@@ -206,7 +244,7 @@ function AdminPedidos({ pedidos, onReload }) {
                         <option value="procesando">Procesando</option>
                         <option value="enviado">Enviado</option>
                         <option value="entregado">Entregado</option>
-                        <option value="cancelado">Cancelar Pedido</option>
+                        <option value="cancelado">{pedido.estado === 'cancelado' ? 'Cancelado' : 'Cancelar Pedido'}</option>
                       </select>
                     )}
                   </td>

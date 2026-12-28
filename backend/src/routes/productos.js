@@ -36,7 +36,7 @@ router.get('/colores', async (req, res) => {
 // Obtener todos los productos con paginación, filtros y ordenamiento (Público)
 router.get('/', async (req, res) => {
   const page = Math.max(1, parseInt(req.query.page) || 1);
-  const limit = Math.min(50, parseInt(req.query.limit) || 16); // 16 por defecto
+  const limit = Math.min(50, Math.max(1, parseInt(req.query.limit) || 16)); // 16 por defecto
   const skip = (page - 1) * limit;
 
   const where = {};
@@ -68,11 +68,18 @@ router.get('/', async (req, res) => {
   }
 
   // Filtro por color desde la base de datos (insensible a mayúsculas/minúsculas)
-  if (req.query.color && req.query.color.trim() !== '') {
+  // Con ?color=a&color=b llega un array: sin esta comprobación la ruta fallaba sin responder
+  if (typeof req.query.color === 'string' && req.query.color.trim() !== '') {
     where.color = {
       equals: req.query.color.trim(),
       mode: 'insensitive',
     };
+  }
+
+  // Búsqueda opcional ?q=texto en nombre, descripción y color (mín. 2 caracteres)
+  const q = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 60) : '';
+  if (q.length >= 2) {
+    where.OR = ['nombre', 'descripcion', 'color'].map((campo) => ({ [campo]: { contains: q, mode: 'insensitive' } }));
   }
 
   // Ordenamiento desde la base de datos
@@ -203,29 +210,21 @@ router.put('/:id', verifyToken, verifyAdmin, async (req, res) => {
       return res.status(404).json({ error: 'Producto no encontrado' });
     }
 
-    const productoActualizado = await prisma.producto.update({
-      where: { id: id },
-      data
+    // Cambio y registro en el historial juntos: o se guardan ambos o ninguno
+    const productoActualizado = await prisma.$transaction(async (tx) => {
+      const actualizado = await tx.producto.update({ where: { id }, data });
+      const cambioStock = data.stock !== undefined && data.stock !== productoPrevio.stock;
+      await tx.historialCambios.create({
+        data: {
+          adminId: req.usuario.id,
+          accion: cambioStock ? 'Actualización de Stock' : 'Actualización de Producto',
+          detalle: cambioStock
+            ? `Producto "${actualizado.nombre}" (ID #${id}): stock modificado de ${productoPrevio.stock} a ${actualizado.stock}.`
+            : `Producto "${actualizado.nombre}" (ID #${id}) actualizado.`
+        }
+      });
+      return actualizado;
     });
-
-    // Registrar la acción del administrador en el historial
-    if (data.stock !== undefined && data.stock !== productoPrevio.stock) {
-      await prisma.historialCambios.create({
-        data: {
-          adminId: req.usuario.id,
-          accion: 'Actualización de Stock',
-          detalle: `Producto "${productoActualizado.nombre}" (ID #${id}): stock modificado de ${productoPrevio.stock} a ${productoActualizado.stock}.`
-        }
-      });
-    } else {
-      await prisma.historialCambios.create({
-        data: {
-          adminId: req.usuario.id,
-          accion: 'Actualización de Producto',
-          detalle: `Producto "${productoActualizado.nombre}" (ID #${id}) actualizado.`
-        }
-      });
-    }
 
     res.json(productoActualizado);
   } catch (error) {
@@ -246,17 +245,16 @@ router.delete('/:id', verifyToken, verifyAdmin, async (req, res) => {
       return res.status(404).json({ error: 'Producto no encontrado' });
     }
 
-    await prisma.producto.delete({
-      where: { id: id }
-    });
-
-    await prisma.historialCambios.create({
-      data: {
-        adminId: req.usuario.id,
-        accion: 'Eliminación de Producto',
-        detalle: `Producto "${producto.nombre}" (ID #${id}) eliminado del inventario.`
-      }
-    });
+    await prisma.$transaction([
+      prisma.producto.delete({ where: { id } }),
+      prisma.historialCambios.create({
+        data: {
+          adminId: req.usuario.id,
+          accion: 'Eliminación de Producto',
+          detalle: `Producto "${producto.nombre}" (ID #${id}) eliminado del inventario.`
+        }
+      })
+    ]);
 
     res.json({ message: 'Producto eliminado exitosamente' });
   } catch (error) {

@@ -1,43 +1,54 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { imagenOptimizada, ANCHO } from '../lib/imagenOptimizada.js';
 import { useAuth } from '../context/AuthContext';
 import { useRouter } from 'next/navigation';
 import Cabecera from '../Compartidos/cabecera/cabecera';
 import PiePagina from '../Compartidos/footer/Footer';
 import './Perfil.css';
+import { useModalAccesible } from '../lib/useModalAccesible';
 
 // Modal de detalle de pedido
 function ModalDetallePedido({ pedido, onClose }) {
+  const refModal = useModalAccesible(onClose, Boolean(pedido));
   if (!pedido) return null;
 
   return (
     <div className="detalle-pedido-overlay" onClick={onClose}>
-      <div className="detalle-pedido-modal" onClick={e => e.stopPropagation()}>
+      <div
+        className="detalle-pedido-modal"
+        ref={refModal}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="detalle-pedido-titulo"
+        tabIndex={-1}
+        onClick={e => e.stopPropagation()}
+      >
         <div className="detalle-pedido-header">
           <div>
-            <h3>Pedido #{pedido.id}</h3>
+            <h3 id="detalle-pedido-titulo">Pedido #{pedido.id}</h3>
             <span className={`pedido-estado ${pedido.estado}`}>{pedido.estado}</span>
           </div>
-          <button className="detalle-pedido-cerrar" onClick={onClose}>×</button>
+          <button className="detalle-pedido-cerrar" onClick={onClose} aria-label="Cerrar">×</button>
         </div>
 
         <div className="detalle-pedido-body">
           {/* Fecha y dirección */}
           <div className="detalle-pedido-meta">
             <div className="detalle-meta-item">
-              <span className="detalle-meta-label">📅 Fecha</span>
+              <span className="detalle-meta-label">Fecha</span>
               <span>{new Date(pedido.creadoEn).toLocaleDateString('es-PE', { year: 'numeric', month: 'long', day: 'numeric' })}</span>
             </div>
             {pedido.direccion && (
               <div className="detalle-meta-item">
-                <span className="detalle-meta-label">📍 Dirección de envío</span>
+                <span className="detalle-meta-label">Dirección de envío</span>
                 <span>{pedido.direccion}, {pedido.ciudad}{pedido.codigoPostal ? ` (${pedido.codigoPostal})` : ''}</span>
               </div>
             )}
             {pedido.telefono && (
               <div className="detalle-meta-item">
-                <span className="detalle-meta-label">📞 Teléfono</span>
+                <span className="detalle-meta-label">Teléfono</span>
                 <span>{pedido.telefono}</span>
               </div>
             )}
@@ -55,9 +66,9 @@ function ModalDetallePedido({ pedido, onClose }) {
               <div key={i} className="detalle-tabla-fila">
                 <div className="detalle-producto-info">
                   {item.producto?.imagen && item.producto.imagen !== 'en proceso' ? (
-                    <img src={item.producto.imagen} alt={item.producto?.nombre} className="detalle-producto-img" />
+                    <img src={imagenOptimizada(item.producto.imagen, ANCHO.miniatura)} alt={item.producto?.nombre} className="detalle-producto-img" />
                   ) : (
-                    <div className="detalle-producto-img-placeholder">👓</div>
+                    <div className="detalle-producto-img-placeholder" aria-hidden="true" />
                   )}
                   <span className="detalle-producto-nombre">{item.producto?.nombre || 'Producto'}</span>
                 </div>
@@ -87,8 +98,12 @@ function FormularioDatosPersonales({ usuario, actualizarPerfil }) {
   const [nombre, setNombre] = useState(usuario.nombre || '');
   const [email, setEmail] = useState(usuario.email || '');
   const [password, setPassword] = useState('');
+  const [passwordActual, setPasswordActual] = useState('');
   const [aceptaMarketing, setAceptaMarketing] = useState(Boolean(usuario.aceptaMarketing));
   const [mensaje, setMensaje] = useState({ tipo: '', texto: '' });
+
+  // El servidor pide la contraseña actual para cambiar el correo o la contraseña
+  const cambiaAcceso = Boolean(password) || email.trim().toLowerCase() !== (usuario.email || '').toLowerCase();
 
   const handleActualizarDatos = async (e) => {
     e.preventDefault();
@@ -99,11 +114,13 @@ function FormularioDatosPersonales({ usuario, actualizarPerfil }) {
         nombre,
         email,
         password,
+        ...(cambiaAcceso ? { passwordActual } : {}),
         // Solo se envía si cambió (así no se reinicia la fecha del consentimiento)
         ...(aceptaMarketing !== Boolean(usuario.aceptaMarketing) ? { aceptaMarketing } : {})
       });
       setMensaje({ tipo: 'exito', texto: '¡Tus datos se actualizaron correctamente!' });
       setPassword('');
+      setPasswordActual('');
     } catch (error) {
       setMensaje({ tipo: 'error', texto: error.message });
     }
@@ -145,6 +162,19 @@ function FormularioDatosPersonales({ usuario, actualizarPerfil }) {
             onChange={(e) => setPassword(e.target.value)} 
           />
         </div>
+        {cambiaAcceso && (
+          <div className="form-group">
+            <label htmlFor="perfil-password-actual">Contraseña actual</label>
+            <input
+              id="perfil-password-actual"
+              type="password"
+              autoComplete="current-password"
+              value={passwordActual}
+              onChange={(e) => setPasswordActual(e.target.value)}
+              required
+            />
+          </div>
+        )}
         <label className="check-marketing">
           <input
             type="checkbox"

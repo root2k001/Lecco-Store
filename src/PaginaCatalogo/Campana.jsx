@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { imagenOptimizada, ANCHO } from '../lib/imagenOptimizada.js';
 import { useQuery } from '@tanstack/react-query';
 import Cabecera from '../Compartidos/cabecera/cabecera.jsx';
 import Productos from './ListaProductos/Productos.jsx';
@@ -38,7 +39,7 @@ function Campana({ slug }) {
             <>
                 {campana.banner && (
                     <div className="campana-banner">
-                        <img src={campana.banner} alt={campana.titulo} />
+                        <img src={imagenOptimizada(campana.banner, ANCHO.banner)} alt={campana.titulo} />
                     </div>
                 )}
                 <Productos campana={campana.slug} titulo={campana.titulo} subtitulo={subtitulo} />

@@ -70,7 +70,7 @@ describe('Rutas de la app', () => {
     it('existen todas las rutas de la versión SPA (mismas URLs) y la nueva ficha de producto', () => {
         const rutas = Object.keys(paginas).map(p => p.replace(/^\./, '').replace(/\/?page\.jsx$/, '') || '/').sort();
         expect(rutas).toEqual(['/', '/Carrito', '/Lentes', '/Nosotros', '/Sale', '/admin',
-            '/campanas/[slug]', '/pago/resultado', '/perfil', '/privacidad', '/producto/[slug]'].sort());
+            '/campanas/[slug]', '/pago/resultado', '/perfil', '/privacidad', '/producto/[slug]', '/restablecer-password'].sort());
         Object.values(paginas).forEach(m => expect(typeof m.default).toBe('function'));
     });
 

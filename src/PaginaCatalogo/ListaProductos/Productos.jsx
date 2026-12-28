@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
+import { imagenOptimizada, ANCHO } from '../../lib/imagenOptimizada.js';
 import Link from 'next/link';
 import { useQuery, keepPreviousData } from '@tanstack/react-query';
 import { useCarrito } from '../../context/CarritoContext';
@@ -56,7 +57,9 @@ const DICCIONARIO_COLORES_HEX = {
     yellow: '#fbc02d',
     naranja: '#fb8c00',
     orange: '#fb8c00',
-    beige: '#f5f5dc'
+    beige: '#f5f5dc',
+    tigresa: '#8a5a2b',
+    earth: '#7b5e45'
 };
 
 // Peticiones en productosApi.js (compartidas con la precarga del servidor).
@@ -77,6 +80,37 @@ const ProductosList = ({
     const [pagina, setPagina] = useState(1);
     // ───────────────────────────────────────────────────────────────────────────
 
+    // Buscador: el texto se aplica 350 ms después de dejar de escribir y se refleja en ?q=
+    const [textoBusqueda, setTextoBusqueda] = useState('');
+    const [busqueda, setBusqueda] = useState('');
+
+    useEffect(() => {
+        // Búsqueda compartida por enlace (/Lentes?q=aviador): se lee tras montar, fuera del render,
+        // para no romper la hidratación ni el pre-renderizado (useSearchParams lo haría solo cliente)
+        const id = setTimeout(() => {
+            const inicial = new URLSearchParams(window.location.search).get('q')?.trim();
+            if (inicial) {
+                setTextoBusqueda(inicial);
+                setBusqueda(inicial);
+            }
+        }, 0);
+        return () => clearTimeout(id);
+    }, []);
+
+    useEffect(() => {
+        const termino = textoBusqueda.trim();
+        const nueva = termino.length >= 2 ? termino : '';
+        if (nueva === busqueda) return;
+        const id = setTimeout(() => {
+            setBusqueda(nueva);
+            setPagina(1);
+            const url = new URL(window.location.href);
+            if (nueva) url.searchParams.set('q', nueva); else url.searchParams.delete('q');
+            window.history.replaceState(window.history.state, '', url);
+        }, 350);
+        return () => clearTimeout(id);
+    }, [textoBusqueda, busqueda]);
+
     const { agregarAlCarrito } = useCarrito();
     const { toggleFavorito, esFavorito } = useFavoritos();
 
@@ -94,8 +128,8 @@ const ProductosList = ({
         isPending: loading,
         error: errorQuery
     } = useQuery({
-        queryKey: claveProductos({ pagina, orden, colorSeleccionado, sale, campana }),
-        queryFn: () => obtenerProductos({ pagina, orden, colorSeleccionado, sale, campana }),
+        queryKey: claveProductos({ pagina, orden, colorSeleccionado, sale, campana, busqueda }),
+        queryFn: () => obtenerProductos({ pagina, orden, colorSeleccionado, sale, campana, busqueda }),
         placeholderData: keepPreviousData,
         staleTime: 60 * 1000
     });
@@ -176,7 +210,6 @@ const ProductosList = ({
             <section className='contenido'>
                 <main className='collections'>
                     <div className="productos-error">
-                        <span className="error-icono">⚠️</span>
                         <h3>Algo salió mal</h3>
                         <p>{error}</p>
                         <button
@@ -203,22 +236,22 @@ const ProductosList = ({
                     </div>
 
                     <div className="filtro-barra-horizontal">
+                        <div className="buscador-catalogo" role="search">
+                            <input
+                                type="search"
+                                placeholder="Buscar lentes..."
+                                aria-label="Buscar productos"
+                                value={textoBusqueda}
+                                maxLength={60}
+                                onChange={(e) => setTextoBusqueda(e.target.value)}
+                            />
+                        </div>
                         <button
                             className={`filtro-toggle-btn ${mostrarFiltrosMenu ? 'activo' : ''}`}
                             onClick={() => setMostrarFiltrosMenu(!mostrarFiltrosMenu)}
+                            aria-expanded={mostrarFiltrosMenu}
                         >
                             Filtro
-                            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="filtro-toggle-icono">
-                                <line x1="4" y1="21" x2="4" y2="14" />
-                                <line x1="4" y1="10" x2="4" y2="3" />
-                                <line x1="12" y1="21" x2="12" y2="12" />
-                                <line x1="12" y1="8" x2="12" y2="3" />
-                                <line x1="20" y1="21" x2="20" y2="16" />
-                                <line x1="20" y1="12" x2="20" y2="3" />
-                                <line x1="1" y1="14" x2="7" y2="14" />
-                                <line x1="9" y1="8" x2="15" y2="8" />
-                                <line x1="17" y1="16" x2="23" y2="16" />
-                            </svg>
                         </button>
                     </div>
 
@@ -288,13 +321,17 @@ const ProductosList = ({
                     <div className="productos">
                         {productos.length === 0 ? (
                             <div className="no-resultados">
-                                <span>🔍</span>
-                                <p>No se encontraron productos con el color seleccionado</p>
+
+                                <p>
+                                    {busqueda
+                                        ? `No se encontraron productos para “${busqueda}”`
+                                        : 'No se encontraron productos con el color seleccionado'}
+                                </p>
                                 <button
                                     className="btn-limpiar-filtros"
-                                    onClick={() => { setColorSeleccionado(null); setPagina(1); }}
+                                    onClick={() => { setColorSeleccionado(null); setTextoBusqueda(''); setPagina(1); }}
                                 >
-                                    Ver todos los colores
+                                    {busqueda ? 'Ver todos los productos' : 'Ver todos los colores'}
                                 </button>
                             </div>
                         ) : (
@@ -304,8 +341,8 @@ const ProductosList = ({
                                         <div className='producto-imagen-wrapper'>
                                             <div className='producto-imagen' onClick={() => handleImageClick(producto)}>
                                                 {producto.img && producto.img !== 'en proceso' ?
-                                                    <img src={producto.img} alt={producto.name} loading={i < 4 ? 'eager' : 'lazy'} style={producto.stock <= 0 ? { opacity: 0.5 } : {}} /> :
-                                                    <div className='imagen-placeholder'>👓</div>
+                                                    <img src={imagenOptimizada(producto.img, ANCHO.tarjeta)} alt={producto.name} loading={i < 4 ? 'eager' : 'lazy'} style={producto.stock <= 0 ? { opacity: 0.5 } : {}} /> :
+                                                    <div className='imagen-placeholder' aria-hidden="true" />
                                                 }
                                                 {producto.stock <= 0 && (
                                                     <div className="producto-badge-agotado" style={{
@@ -366,9 +403,7 @@ const ProductosList = ({
                                                     onClick={() => toggleFavorito(producto)}
                                                     title={esFavorito(producto.id) ? "Quitar de favoritos" : "Guardar en favoritos"}
                                                 >
-                                                    <svg viewBox="0 0 24 24" className="bookmark-icono">
-                                                        <path d="M17 3H7c-1.1 0-2 .9-2 2v16l7-3 7 3V5c0-1.1-.9-2-2-2z" />
-                                                    </svg>
+                                                    {esFavorito(producto.id) ? 'Guardado' : 'Guardar'}
                                                 </button>
                                             </div>
 

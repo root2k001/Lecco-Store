@@ -9,6 +9,9 @@ import AdminProductos from './AdminProductos';
 import AdminMensajes from './AdminMensajes';
 import AdminHistorial from './AdminHistorial';
 import AdminCampanas from './AdminCampanas';
+import AdminCupones from './AdminCupones';
+import { obtenerTodosLosProductos } from './productosAdmin';
+import AdminResenas from './AdminResenas';
 import './AdminDashboard.css';
 
 function AdminDashboard() {
@@ -16,19 +19,24 @@ function AdminDashboard() {
   const router = useRouter();
 
   const [activeTab, setActiveTab] = useState('dashboard');
+  const [estadoPedidos, setEstadoPedidos] = useState('todos');
   const [pedidos, setPedidos] = useState([]);
   const [productos, setProductos] = useState([]);
   const [historial, setHistorial] = useState([]);
   const [cargando, setCargando] = useState(true);
 
-  async function cargarDatos() {
-    setCargando(true);
+  // Tras un cambio se recarga en segundo plano: así no se pierden los filtros de la pestaña
+  async function cargarDatos({ enSegundoPlano = false } = {}) {
+    if (!enSegundoPlano) setCargando(true);
     try {
-      const [resPedidos, resProductos, resHistorial] = await Promise.all([
+      const [resPedidos, todosLosProductos, resHistorial] = await Promise.all([
         fetch('/api/pedidos/admin/todos', {
           credentials: 'include'
         }),
-        fetch('/api/productos'),
+        obtenerTodosLosProductos().catch(error => {
+          console.error('Error cargando productos del panel:', error);
+          return null;
+        }),
         fetch('/api/historial', {
           credentials: 'include'
         })
@@ -40,15 +48,14 @@ function AdminDashboard() {
         return;
       }
 
-      const [dataPedidos, dataProductos, dataHistorial] = await Promise.all([
+      const [dataPedidos, dataHistorial] = await Promise.all([
         resPedidos.json(),
-        resProductos.json(),
         resHistorial.json()
       ]);
 
       if (resPedidos.ok) setPedidos(dataPedidos);
-      // La API de productos ahora devuelve { productos, total, page, totalPages }
-      if (resProductos.ok) setProductos(dataProductos.productos || dataProductos);
+      // Todas las páginas de la API (antes solo llegaba la primera: 16 productos)
+      if (todosLosProductos) setProductos(todosLosProductos);
       if (resHistorial.ok) setHistorial(dataHistorial);
     } catch (error) {
       console.error('Error cargando datos del panel:', error);
@@ -120,6 +127,24 @@ function AdminDashboard() {
       )
     },
     {
+      id: 'cupones',
+      label: 'Cupones',
+      icon: (
+        <svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" strokeWidth="1.8" fill="none" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z" /><line x1="7" y1="7" x2="7.01" y2="7" />
+        </svg>
+      )
+    },
+    {
+      id: 'resenas',
+      label: 'Reseñas',
+      icon: (
+        <svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" strokeWidth="1.8" fill="none" strokeLinecap="round" strokeLinejoin="round">
+          <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+        </svg>
+      )
+    },
+    {
       id: 'historial',
       label: 'Historial',
       icon: (
@@ -153,7 +178,7 @@ function AdminDashboard() {
             <button
               key={tab.id}
               className={`admin-nav-item ${activeTab === tab.id ? 'active' : ''}`}
-              onClick={() => setActiveTab(tab.id)}
+              onClick={() => { setEstadoPedidos('todos'); setActiveTab(tab.id); }}
             >
               {tab.icon}
               <span>{tab.label}</span>
@@ -183,14 +208,18 @@ function AdminDashboard() {
       {/* Contenido principal */}
       <main className="admin-content">
         {activeTab === 'dashboard' && (
-          <AdminMetricas />
+          <AdminMetricas
+            pedidos={pedidos}
+            onIrA={(tab, estado = 'todos') => { setEstadoPedidos(estado); setActiveTab(tab); }}
+          />
         )}
 
         {activeTab === 'pedidos' && (
           <AdminPedidos
             pedidos={pedidos}
+            estadoInicial={estadoPedidos}
 
-            onReload={cargarDatos}
+            onReload={() => cargarDatos({ enSegundoPlano: true })}
           />
         )}
 
@@ -198,7 +227,7 @@ function AdminDashboard() {
           <AdminProductos
             productos={productos}
 
-            onReload={cargarDatos}
+            onReload={() => cargarDatos({ enSegundoPlano: true })}
           />
         )}
 
@@ -208,6 +237,14 @@ function AdminDashboard() {
 
         {activeTab === 'campanas' && (
           <AdminCampanas />
+        )}
+
+        {activeTab === 'cupones' && (
+          <AdminCupones />
+        )}
+
+        {activeTab === 'resenas' && (
+          <AdminResenas />
         )}
 
         {activeTab === 'historial' && (

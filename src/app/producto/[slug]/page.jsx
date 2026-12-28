@@ -6,7 +6,8 @@ import PiePagina from '../../../Compartidos/footer/Footer.jsx';
 import { FichaProducto } from '../../../PaginaCatalogo/DetallesProductos/DetallesProductos.jsx';
 import { mapearProducto } from '../../../PaginaCatalogo/mapearProducto.js';
 import JsonLd from '../../../lib/JsonLd.jsx';
-import { apiServidorEstricto } from '../../../lib/apiServidor.js';
+import { apiServidor, apiServidorEstricto } from '../../../lib/apiServidor.js';
+import Resenas from '../../../PaginaCatalogo/Resenas/Resenas.jsx';
 import { idDesdeSlug, rutaProducto } from '../../../lib/slug.js';
 import { SITE_URL, SITE_NAME } from '../../../lib/sitio.js';
 
@@ -70,6 +71,9 @@ export default async function PaginaProducto({ params }) {
 
     const producto = mapearProducto(p);
     const imagenes = imagenesDe(p);
+    // Opiniones aprobadas: si el backend no responde, la ficha se muestra igual (las pide el cliente)
+    const resenas = await apiServidor(`/api/resenas/producto/${p.id}`);
+    const conValoraciones = resenas?.total > 0;
 
     return (
         <div className="Principal-container">
@@ -83,6 +87,8 @@ export default async function PaginaProducto({ params }) {
                 <FichaProducto producto={producto} />
             </div>
 
+            <Resenas productoId={p.id} inicial={resenas} />
+
             <PiePagina />
 
             <JsonLd datos={[
@@ -95,6 +101,17 @@ export default async function PaginaProducto({ params }) {
                     ...(imagenes.length ? { image: imagenes } : {}),
                     ...(p.color ? { color: p.color } : {}),
                     brand: { '@type': 'Brand', name: 'Lecco' },
+                    // Estrellas en Google: solo con opiniones reales y aprobadas
+                    ...(conValoraciones ? {
+                        aggregateRating: { '@type': 'AggregateRating', ratingValue: resenas.promedio, reviewCount: resenas.total, bestRating: 5, worstRating: 1 },
+                        review: resenas.resenas.slice(0, 5).map(r => ({
+                            '@type': 'Review',
+                            author: { '@type': 'Person', name: r.autor },
+                            datePublished: String(r.creadoEn).slice(0, 10),
+                            reviewRating: { '@type': 'Rating', ratingValue: r.calificacion, bestRating: 5, worstRating: 1 },
+                            ...(r.comentario ? { reviewBody: r.comentario } : {})
+                        }))
+                    } : {}),
                     offers: {
                         '@type': 'Offer',
                         url: `${SITE_URL}${canonica}`,

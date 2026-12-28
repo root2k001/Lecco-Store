@@ -10,6 +10,8 @@ import { enviarEmail } from '../services/emailService.js';
 import { plantillaEstadoPedido } from '../services/emailTemplates.js';
 import rateLimit from 'express-rate-limit';
 import { notificarPedidoCreado, sincronizarCliente } from '../services/clientesMarketing.js';
+import { enviarConfirmacionPedido } from '../services/correosPedido.js';
+import { aplicarCupon } from '../services/cupones.js';
 
 const { Prisma } = pkg;
 
@@ -59,7 +61,7 @@ router.post('/', crearPedidoLimiter, optionalToken, async (req, res) => {
   if (!validacion.success) {
     return res.status(400).json({ error: validacion.error.issues[0]?.message || 'Datos de pedido inválidos' });
   }
-  const { items, direccion, ciudad, codigoPostal, telefono, origenCampana, metodoPago } = validacion.data;
+  const { items, direccion, ciudad, codigoPostal, telefono, origenCampana, metodoPago, cupon } = validacion.data;
   // 'items' debe ser un arreglo: [{ productoId: 1, cantidad: 2 }]
   // El precio y total se calculan desde la base de datos (NUNCA del frontend)
 
@@ -104,7 +106,10 @@ router.post('/', crearPedidoLimiter, optionalToken, async (req, res) => {
           precioUnit: producto.precio,
           color: producto.color // copia del color al momento de la compra
         });
-        lineasPago.push({ productoId: producto.id, nombre: producto.nombre, cantidad: item.cantidad, precioUnit: producto.precio });
+        lineasPago.push({
+          productoId: producto.id, nombre: producto.nombre, cantidad: item.cantidad, precioUnit: producto.precio,
+          descripcion: producto.descripcion, imagen: producto.imagen
+        });
 
         totalCalculado = totalCalculado.add(producto.precio.mul(item.cantidad));
 
@@ -119,9 +124,21 @@ router.post('/', crearPedidoLimiter, optionalToken, async (req, res) => {
         }
       }
 
-      // 5. Crear el pedido con el total calculado por el servidor
+      // 5. Cupón: descuento calculado aquí con los precios de la BD (nunca el del cliente)
+      let descuento = new Prisma.Decimal(0);
+      let cuponCodigo = null;
+      if (cupon) {
+        const unidades = items.reduce((n, item) => n + item.cantidad, 0);
+        const aplicado = await aplicarCupon(tx, cupon, totalCalculado, unidades);
+        descuento = aplicado.descuento;
+        cuponCodigo = aplicado.cupon.codigo;
+      }
+
+      // 6. Crear el pedido con el total calculado por el servidor
       const pedidoData = {
-        total: totalCalculado,
+        total: totalCalculado.sub(descuento),
+        descuento,
+        cuponCodigo,
         direccion,
         ciudad,
         codigoPostal,
@@ -153,7 +170,11 @@ router.post('/', crearPedidoLimiter, optionalToken, async (req, res) => {
     let initPoint;
     if (metodoPago === 'mercadopago') {
       try {
-        const preferencia = await crearPreferencia(nuevoPedido, lineasPago);
+        // Nombre y email del cliente logueado: mejoran la aprobación en el antifraude de MP
+        const comprador = usuarioId
+          ? await prisma.usuario.findUnique({ where: { id: usuarioId }, select: { nombre: true, email: true } })
+          : null;
+        const preferencia = await crearPreferencia(nuevoPedido, lineasPago, comprador);
         nuevoPedido = await prisma.pedido.update({
           where: { id: nuevoPedido.id },
           data: { mpPreferenciaId: preferencia.id },
@@ -171,6 +192,8 @@ router.post('/', crearPedidoLimiter, optionalToken, async (req, res) => {
 
     // Brevo (fire-and-forget, después de responder): estadísticas del cliente y evento post-compra
     notificarPedidoCreado(nuevoPedido);
+    // Confirmación por correo: WhatsApp al crearlo; Mercado Pago cuando se apruebe el pago
+    if (nuevoPedido.metodoPago !== 'mercadopago') enviarConfirmacionPedido(nuevoPedido.id);
   } catch (error) {
     console.error('Error creando pedido:', error);
 
@@ -280,6 +303,9 @@ router.put('/admin/estado/:id', verifyToken, verifyAdmin, async (req, res) => {
       return res.status(404).json({ error: 'Pedido no encontrado' });
     }
 
+    // Mismo estado (doble clic): nada que cambiar, sin repetir historial ni correo
+    if (pedidoPrevio.estado === estado) return res.json(pedidoPrevio);
+
     // Ejecutar los cambios de stock y estado atómicamente
     await prisma.$transaction(async (tx) => {
       // Manejar el stock si cambia el estado respecto a "cancelado"
@@ -309,29 +335,27 @@ router.put('/admin/estado/:id', verifyToken, verifyAdmin, async (req, res) => {
         where: { id },
         data: { estado }
       });
+
+      // Registrar en el historial dentro de la misma transacción
+      let detalleHistorial = `Pedido #${id} del cliente "${pedidoPrevio.usuario?.nombre || 'Invitado'}": estado modificado de "${pedidoPrevio.estado}" a "${estado}".`;
+      if (estado === 'cancelado' && motivo) {
+        detalleHistorial += ` Motivo: ${motivo}`;
+      }
+      await tx.historialCambios.create({
+        data: {
+          adminId: req.usuario.id,
+          accion: estado === 'cancelado' ? 'Cancelación de Pedido' : 'Cambio de Estado de Pedido',
+          detalle: detalleHistorial
+        }
+      });
     });
 
-    // Obtenemos el pedido actualizado de la bd o asumimos sus valores previos para continuar
     const pedidoActualizado = { ...pedidoPrevio, estado };
 
     // Cancelar o reactivar cambia el gasto del cliente: se actualiza en Brevo
     if ((pedidoPrevio.estado === 'cancelado') !== (estado === 'cancelado')) {
       sincronizarCliente(pedidoPrevio.usuarioId);
     }
-    // Preparar el detalle del historial
-    let detalleHistorial = `Pedido #${id} del cliente "${pedidoPrevio.usuario?.nombre || 'Invitado'}": estado modificado de "${pedidoPrevio.estado}" a "${estado}".`;
-    if (estado === 'cancelado' && motivo) {
-      detalleHistorial += ` Motivo: ${motivo}`;
-    }
-
-    // Registrar en el historial
-    await prisma.historialCambios.create({
-      data: {
-        adminId: req.usuario.id,
-        accion: estado === 'cancelado' ? 'Cancelación de Pedido' : 'Cambio de Estado de Pedido',
-        detalle: detalleHistorial
-      }
-    });
 
     // ─── Enviar email de notificación al cliente con Resend ───────────────────
     if (pedidoPrevio.usuario?.email) {

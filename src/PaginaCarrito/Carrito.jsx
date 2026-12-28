@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect } from 'react'
+import { imagenOptimizada, ANCHO } from '../lib/imagenOptimizada.js'
 import Link from 'next/link'
 import './Carrito.css'
 import { useCarrito } from '../context/CarritoContext'
@@ -8,6 +9,7 @@ import { useCarrito } from '../context/CarritoContext'
 import AuthModal from '../Compartidos/AuthModal/AuthModal'
 import { obtenerCampanaOrigen } from '../utils/campanaOrigen.js'
 import { WHATSAPP_NUMERO } from '../lib/sitio.js'
+import { useToast } from '../context/ToastContext'
 
 function Carrito() {
     const { carrito, eliminarDelCarrito, incrementarCantidad, decrementarCantidad, vaciarCarrito } = useCarrito()
@@ -15,6 +17,9 @@ function Carrito() {
 
     const [showAuthModal, setShowAuthModal] = useState(false)
     const [compraExitosa, setCompraExitosa] = useState(false)
+    // Enlace de respaldo: Safari/iOS bloquean window.open tras un await (ya no es un clic directo)
+    const [enlaceWhatsApp, setEnlaceWhatsApp] = useState('')
+    const { addToast } = useToast()
     const [procesando, setProcesando] = useState(false)
 
     // Nuevo estado para el formulario de envío
@@ -39,8 +44,63 @@ function Carrito() {
         return () => { activo = false }
     }, [])
 
-    const total = carrito.reduce((acc, item) => acc + (item.price * item.quantity), 0)
+    // Tras confirmar, el formulario largo deja la página desplazada y el mensaje de éxito
+    // (con el enlace de respaldo a WhatsApp) quedaba fuera de la vista: se vuelve arriba
+    useEffect(() => {
+        if (compraExitosa) window.scrollTo(0, 0)
+    }, [compraExitosa])
+
+    const subtotal = carrito.reduce((acc, item) => acc + (item.price * item.quantity), 0)
     const cantidadTotal = carrito.reduce((acc, item) => acc + item.quantity, 0)
+
+    // Cupón: vista previa del descuento. El definitivo lo recalcula el servidor al crear el pedido.
+    const [textoCupon, setTextoCupon] = useState('')
+    const [cupon, setCupon] = useState(null) // { codigo, descuento }
+    const [validandoCupon, setValidandoCupon] = useState(false)
+    const total = Math.max(subtotal - (cupon?.descuento ?? 0), 0)
+
+    const consultarCupon = async (codigo, monto, unidades) => {
+        const res = await fetch('/api/cupones/validar', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ codigo, subtotal: monto, unidades })
+        })
+        const data = await res.json().catch(() => ({}))
+        if (!res.ok) throw new Error(data.error || 'No se pudo aplicar el cupón')
+        return { codigo: data.codigo, descuento: data.descuento }
+    }
+
+    const aplicarCupon = async (e) => {
+        e.preventDefault()
+        const codigo = textoCupon.trim()
+        if (!codigo) return
+        setValidandoCupon(true)
+        try {
+            setCupon(await consultarCupon(codigo, subtotal, cantidadTotal))
+            setTextoCupon('')
+        } catch (error) {
+            addToast(error.message, 'error')
+        } finally {
+            setValidandoCupon(false)
+        }
+    }
+
+    // Si cambia el carrito, el descuento se recalcula (p. ej. un porcentaje, el monto mínimo o el mínimo de productos)
+    const codigoCupon = cupon?.codigo
+    useEffect(() => {
+        if (!codigoCupon || subtotal <= 0) return
+        let activo = true
+        consultarCupon(codigoCupon, subtotal, cantidadTotal)
+            .then(nuevo => { if (activo) setCupon(nuevo) })
+            .catch(error => {
+                if (!activo) return
+                setCupon(null)
+                addToast(error.message, 'error')
+            })
+        return () => { activo = false }
+        // consultarCupon y addToast no cambian el resultado: solo importan el código, el subtotal y las unidades
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [codigoCupon, subtotal, cantidadTotal])
 
     const handleProcederPago = () => {
         // Opción A: cualquier visitante puede proceder al pago sin registrarse
@@ -50,7 +110,7 @@ function Carrito() {
     // Número de WhatsApp: configurable vía NEXT_PUBLIC_WHATSAPP_NUMERO (lib/sitio.js)
 
     // Construye el mensaje de WhatsApp con todos los detalles del pedido
-    const generarMensajeWhatsApp = (numeroPedido) => {
+    const generarMensajeWhatsApp = (numeroPedido, totalPedido, descuentoPedido, codigoPedido) => {
         const lineasProductos = carrito
             .map(item => `  • ${item.name} x${item.quantity} — S/ ${(item.price * item.quantity).toLocaleString('es-PE')}`)
             .join('\n')
@@ -68,7 +128,8 @@ function Carrito() {
             ` *Productos:*`,
             lineasProductos,
             ``,
-            ` Total: S/ ${total.toLocaleString('es-PE')}`,
+            ...(descuentoPedido > 0 ? [` Descuento (${codigoPedido}): − S/ ${descuentoPedido.toLocaleString('es-PE')}`] : []),
+            ` Total: S/ ${totalPedido.toLocaleString('es-PE')}`,
             ``,
             `Por favor confirmar disponibilidad y coordinar pago. `
         ].join('\n')
@@ -96,8 +157,8 @@ function Carrito() {
                 headers,
                 credentials: 'include',
                 body: JSON.stringify({
-                    total: total,
                     items: items,
+                    cupon: cupon?.codigo,
                     direccion: envioDatos.direccion,
                     ciudad: envioDatos.ciudad,
                     codigoPostal: envioDatos.codigoPostal,
@@ -125,8 +186,14 @@ function Carrito() {
             }
 
             // 2. Abrir WhatsApp con el resumen del pedido
-            const mensaje = generarMensajeWhatsApp(numeroPedido)
+            const mensaje = generarMensajeWhatsApp(
+                numeroPedido,
+                Number(data.pedido?.total ?? total),
+                Number(data.pedido?.descuento ?? 0),
+                data.pedido?.cuponCodigo
+            )
             const urlWhatsApp = `https://wa.me/${WHATSAPP_NUMERO}?text=${encodeURIComponent(mensaje)}`
+            setEnlaceWhatsApp(urlWhatsApp)
             window.open(urlWhatsApp, '_blank', 'noopener,noreferrer')
 
             // 3. Mostrar pantalla de éxito y vaciar carrito
@@ -135,7 +202,7 @@ function Carrito() {
             setMostrarEnvio(false)
         } catch (error) {
             console.error('Error:', error)
-            alert(error.message || 'Hubo un problema al procesar tu pedido. Por favor intenta de nuevo.')
+            addToast(error.message || 'Hubo un problema al procesar tu pedido. Por favor intenta de nuevo.', 'error')
         } finally {
             setProcesando(false)
         }
@@ -147,10 +214,18 @@ function Carrito() {
             <div className="carrito-page">
                 <div className="carrito-vacio" style={{ marginTop: '50px' }}>
 
-                    <h2>¡Gracias la confianza  !</h2>
+                    <h2>¡Gracias por tu confianza!</h2>
                     <p>Tu pedido ha sido registrado exitosamente y será enviado a:</p>
                     <p><strong>{envioDatos.direccion}, {envioDatos.ciudad}</strong></p>
-                    <p>se estara concretando la compra por whatsApp en un momento </p>
+                    <p>Se concretará la compra por WhatsApp en un momento.</p>
+                    {enlaceWhatsApp && (
+                        <p>
+                            ¿No se abrió WhatsApp?{' '}
+                            <a href={enlaceWhatsApp} target="_blank" rel="noopener noreferrer">
+                                Abrir el chat con tu pedido
+                            </a>
+                        </p>
+                    )}
                     <br />
                     <Link href="/Lentes" className="btn-seguir-comprando" onClick={() => setCompraExitosa(false)}>
                         Volver a la tienda
@@ -166,7 +241,6 @@ function Carrito() {
 
             {carrito.length === 0 ? (
                 <div className="carrito-vacio">
-                    <span className="carrito-vacio-icono">🛒</span>
                     <p>Tu carrito está vacío</p>
                     <Link href="/Lentes" className="btn-seguir-comprando">
                         Ver colección
@@ -186,9 +260,9 @@ function Carrito() {
                                 <li key={item.id} className="carrito-item">
                                     <div className="carrito-item-imagen">
                                         {item.img && item.img !== 'en proceso' ? (
-                                            <img src={item.img} alt={item.name} />
+                                            <img src={imagenOptimizada(item.img, ANCHO.miniatura)} alt={item.name} />
                                         ) : (
-                                            <div className="imagen-placeholder">👓</div>
+                                            <div className="imagen-placeholder" aria-hidden="true" />
                                         )}
                                     </div>
                                     <div className="carrito-item-info">
@@ -233,8 +307,17 @@ function Carrito() {
                         <h2>Resumen del Pedido</h2>
                         <div className="carrito-resumen-item">
                             <span>Subtotal ({cantidadTotal} producto{cantidadTotal !== 1 ? 's' : ''})</span>
-                            <span>S/ {total.toLocaleString('es-PE')}</span>
+                            <span>S/ {subtotal.toLocaleString('es-PE')}</span>
                         </div>
+                        {cupon && (
+                            <div className="carrito-resumen-item descuento">
+                                <span>
+                                    Descuento ({cupon.codigo})
+                                    <button type="button" className="cupon-quitar" onClick={() => setCupon(null)} aria-label="Quitar cupón">×</button>
+                                </span>
+                                <span>− S/ {cupon.descuento.toLocaleString('es-PE')}</span>
+                            </div>
+                        )}
                         <div className="carrito-resumen-item">
                             <span>Envío</span>
                             <span className="envio-gratis">Gratis</span>
@@ -243,6 +326,19 @@ function Carrito() {
                             <span>Total</span>
                             <span>S/ {total.toLocaleString('es-PE')}</span>
                         </div>
+
+                        {!cupon && (
+                            <form className="cupon-form" onSubmit={aplicarCupon}>
+                                <input
+                                    type="text" placeholder="Código de descuento" aria-label="Código de descuento"
+                                    value={textoCupon} maxLength={30}
+                                    onChange={e => setTextoCupon(e.target.value.toUpperCase())}
+                                />
+                                <button type="submit" disabled={validandoCupon || !textoCupon.trim()}>
+                                    {validandoCupon ? '...' : 'Aplicar'}
+                                </button>
+                            </form>
+                        )}
 
                         {!mostrarEnvio ? (
                             <>

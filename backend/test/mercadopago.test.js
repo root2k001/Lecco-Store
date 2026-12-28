@@ -74,12 +74,40 @@ describe('mercadoPagoService', () => {
       [{ productoId: 3, nombre: 'Gafa', cantidad: 2, precioUnit: '19.90' }],
       new Date('2026-01-01T00:00:00Z')
     );
-    assert.deepEqual(pref.items, [{ id: '3', title: 'Gafa', quantity: 2, unit_price: 19.9, currency_id: 'PEN' }]);
+    assert.deepEqual(pref.items, [{ id: '3', title: 'Gafa', quantity: 2, unit_price: 19.9, currency_id: 'PEN', category_id: 'fashion' }]);
+    assert.equal(pref.payer, undefined);
     assert.equal(pref.external_reference, '7');
     assert.equal(pref.back_urls.success, 'https://tienda.test/pago/resultado');
     assert.equal(pref.auto_return, 'approved');
     assert.equal(pref.notification_url, 'https://api.tienda.test/api/webhooks/mercadopago');
     assert.equal(pref.expiration_date_to, '2026-01-02T00:00:00.000Z');
+  });
+
+  it('construirPreferencia envía datos del comprador y del producto para el antifraude', () => {
+    const pref = servicio.construirPreferencia(
+      { id: 8, telefono: '+51 966 894 989', direccion: 'Av. Próceres 675', codigoPostal: '15107' },
+      [{ productoId: 3, nombre: 'Gafa', cantidad: 1, precioUnit: 9, descripcion: 'Lentes de sol', imagen: 'https://res.cloudinary.com/x.jpg' }],
+      new Date('2026-01-01T00:00:00Z'),
+      { nombre: 'Ana María Pérez', email: 'ana@test.pe' }
+    );
+    assert.deepEqual(pref.payer, {
+      name: 'Ana',
+      surname: 'María Pérez',
+      email: 'ana@test.pe',
+      phone: { area_code: '51', number: '966894989' },
+      address: { street_name: 'Av. Próceres 675', zip_code: '15107' }
+    });
+    assert.equal(pref.items[0].description, 'Lentes de sol');
+    assert.equal(pref.items[0].picture_url, 'https://res.cloudinary.com/x.jpg');
+  });
+
+  it('un invitado solo envía teléfono y dirección; imágenes no https se omiten', () => {
+    const pref = servicio.construirPreferencia(
+      { id: 9, telefono: '966894989' },
+      [{ productoId: 1, nombre: 'X', cantidad: 1, precioUnit: 10, imagen: 'http://inseguro/x.jpg' }]
+    );
+    assert.deepEqual(pref.payer, { phone: { area_code: '51', number: '966894989' } });
+    assert.equal(pref.items[0].picture_url, undefined);
   });
 
   it('con URLs locales (http) no envía auto_return ni notification_url', () => {
@@ -163,7 +191,7 @@ describe('Flujo de pago con Mercado Pago', { skip: !urlSegura && 'define TEST_DA
     await prisma.$executeRawUnsafe(
       'TRUNCATE "Campana","ItemPedido","Pedido","HistorialCambios","RefreshToken","PasswordResetToken","MensajeContacto","Producto","Usuario" RESTART IDENTITY CASCADE'
     );
-    productoId = (await prisma.producto.create({ data: { nombre: 'Gafa MP', precio: '50.00', stock: 10, genero: 'unisex' } })).id;
+    productoId = (await prisma.producto.create({ data: { nombre: 'Gafa MP', precio: '50.00', stock: 50, genero: 'unisex' } })).id;
 
     server = app.listen(0);
     await new Promise(r => server.once('listening', r));
@@ -244,6 +272,17 @@ describe('Flujo de pago con Mercado Pago', { skip: !urlSegura && 'define TEST_DA
     assert.equal(pedido.estadoPago, 'aprobado');
   });
 
+  it('un pago rechazado guarda el motivo (status_detail) y lo devuelve al confirmar', async () => {
+    const { data } = await crearPedidoMP();
+    mp.pagos['4001'] = { id: 4001, status: 'rejected', status_detail: 'cc_rejected_high_risk', external_reference: String(data.pedido.id), transaction_amount: 100 };
+    await webhook(4001);
+    const pedido = await prisma.pedido.findUnique({ where: { id: data.pedido.id } });
+    assert.equal(pedido.estadoPago, 'rechazado');
+    assert.equal(pedido.mpDetalleEstado, 'cc_rejected_high_risk');
+    const r = await pedir('POST', '/api/pedidos/pago/confirmar', { body: { pagoId: '4001' } });
+    assert.equal(r.data.detalle, 'cc_rejected_high_risk');
+  });
+
   it('un importe menor al total deja el pago en revisión', async () => {
     const { data } = await crearPedidoMP();
     mp.pagos['2001'] = { id: 2001, status: 'approved', external_reference: String(data.pedido.id), transaction_amount: 1, currency_id: 'PEN' };
@@ -258,9 +297,63 @@ describe('Flujo de pago con Mercado Pago', { skip: !urlSegura && 'define TEST_DA
     mp.pagos['3001'] = { id: 3001, status: 'in_process', external_reference: String(data.pedido.id), transaction_amount: 100 };
     const r = await pedir('POST', '/api/pedidos/pago/confirmar', { body: { pagoId: '3001' } });
     assert.equal(r.status, 200);
-    assert.deepEqual(r.data, { pedidoId: data.pedido.id, estadoPago: 'pendiente', estado: 'pendiente' });
+    assert.deepEqual(r.data, { pedidoId: data.pedido.id, estadoPago: 'pendiente', estado: 'pendiente', detalle: null });
 
     assert.equal((await pedir('POST', '/api/pedidos/pago/confirmar', { body: { pagoId: 'abc' } })).status, 400);
     assert.equal((await pedir('POST', '/api/pedidos/pago/confirmar', { body: { pagoId: '9999' } })).status, 502);
+  });
+  it('cancela los pedidos de MP no pagados tras caducar el checkout y devuelve el stock', async () => {
+    const { cancelarPedidosMPCaducados } = await import('../src/services/pedidosCaducados.js');
+    const viejo = (await crearPedidoMP()).data.pedido.id;
+    const enProceso = (await crearPedidoMP()).data.pedido.id;
+    const reciente = (await crearPedidoMP()).data.pedido.id;
+    const hace26h = new Date(Date.now() - 26 * 3600 * 1000);
+    await prisma.pedido.updateMany({ where: { id: { in: [viejo, enProceso] } }, data: { creadoEn: hace26h } });
+    await prisma.pedido.update({ where: { id: enProceso }, data: { mpPagoId: '777' } }); // pago en revisión de MP
+    const antes = await stock();
+
+    const cancelados = await cancelarPedidosMPCaducados();
+    assert.ok(cancelados.includes(viejo));
+    assert.ok(!cancelados.includes(enProceso) && !cancelados.includes(reciente));
+    assert.equal(await stock(), antes + 2);
+    const p = await prisma.pedido.findUnique({ where: { id: viejo } });
+    assert.equal(p.estado, 'cancelado');
+    assert.equal(p.mpDetalleEstado, 'checkout_expirado');
+    // Idempotente: una segunda pasada no devuelve el stock otra vez
+    assert.deepEqual(await cancelarPedidosMPCaducados(), []);
+    assert.equal(await stock(), antes + 2);
+
+    // Si luego llega un pago aprobado para el pedido cancelado, queda en revisión (no se prepara)
+    mp.pagos['5001'] = { id: 5001, status: 'approved', external_reference: String(viejo), transaction_amount: 100, currency_id: 'PEN' };
+    await webhook(5001);
+    const tras = await prisma.pedido.findUnique({ where: { id: viejo } });
+    assert.equal(tras.estado, 'cancelado');
+    assert.equal(tras.estadoPago, 'revision');
+  });
+  it('el pago aprobado envía una sola confirmación por correo aunque lleguen webhook y retorno a la vez', async () => {
+    const { enviarConfirmacionPedido } = await import('../src/services/correosPedido.js');
+    const avisos = [];
+    const warnOriginal = console.warn;
+    console.warn = (...args) => { avisos.push(args.join(' ')); };
+    try {
+      // Pedido de invitado: no hay correo al que enviar
+      const invitado = (await crearPedidoMP()).data.pedido.id;
+      assert.equal(await enviarConfirmacionPedido(invitado), false);
+
+      // Pedido de un cliente: se intenta enviar (sin RESEND_API_KEY en tests, solo se registra)
+      const u = await prisma.usuario.create({ data: { nombre: 'Compradora', email: 'compra@test.local', password: 'x' } });
+      const conCuenta = (await crearPedidoMP()).data.pedido.id;
+      await prisma.pedido.update({ where: { id: conCuenta }, data: { usuarioId: u.id } });
+      assert.equal(await enviarConfirmacionPedido(conCuenta), true);
+
+      avisos.length = 0;
+      mp.pagos['6001'] = { id: 6001, status: 'approved', external_reference: String(conCuenta), transaction_amount: 100, currency_id: 'PEN' };
+      await Promise.all([webhook(6001), pedir('POST', '/api/pedidos/pago/confirmar', { body: { pagoId: '6001' } })]);
+      await new Promise(r => setTimeout(r, 200));
+      assert.equal(avisos.filter(a => a.includes('RESEND_API_KEY')).length, 1);
+      assert.equal((await prisma.pedido.findUnique({ where: { id: conCuenta } })).estado, 'procesando');
+    } finally {
+      console.warn = warnOriginal;
+    }
   });
 });

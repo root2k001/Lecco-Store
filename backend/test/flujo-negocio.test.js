@@ -127,6 +127,23 @@ describe('Flujo de negocio Lecco Store', { skip: !urlSegura }, () => {
       assert.deepEqual(data.productos.map(p => p.id), [ids.coleccion]);
     });
 
+    it('?q= busca en nombre y color sin distinguir mayúsculas; menos de 2 letras no filtra', async () => {
+      const nombres = async (q) => (await pedir('GET', `/api/productos?q=${encodeURIComponent(q)}`)).data.productos.map(p => p.nombre);
+      assert.deepEqual(await nombres('oferta'), ['Gafa Oferta']);
+      assert.deepEqual(await nombres('NEGRO'), ['Gafa Oferta']);
+      assert.deepEqual(await nombres('no-existe-xyz'), []);
+      assert.equal((await nombres('g')).length, 4);
+    });
+
+    it('parámetros repetidos o negativos no dejan la petición sin respuesta', async () => {
+      const repetido = await pedir('GET', '/api/productos?color=a&color=b');
+      assert.equal(repetido.status, 200);
+      assert.equal(repetido.data.total, 4);
+      const negativo = await pedir('GET', '/api/productos?limit=-5');
+      assert.equal(negativo.status, 200);
+      assert.equal(negativo.data.limit, 1);
+    });
+
     it('ordena por precio de menor a mayor', async () => {
       const { data } = await pedir('GET', '/api/productos?orden=menor_mayor');
       const precios = data.productos.map(p => Number(p.precio));
@@ -164,6 +181,17 @@ describe('Flujo de negocio Lecco Store', { skip: !urlSegura }, () => {
       assert.equal(res.status, 400);
       assert.match(res.data.error, /Stock insuficiente/);
       assert.equal(await stockDe(ids.agotada), 0);
+    });
+
+    it('limita las unidades por producto y por pedido (400) sin tocar el stock', async () => {
+      const antes = await stockDe(ids.oferta);
+      const porProducto = await crearPedido([{ productoId: ids.oferta, cantidad: 11 }]);
+      assert.equal(porProducto.status, 400);
+      assert.match(porProducto.data.error, /Máximo 10 unidades/);
+      const repartido = await crearPedido(Array.from({ length: 3 }, () => ({ productoId: ids.oferta, cantidad: 7 })));
+      assert.equal(repartido.status, 400);
+      assert.match(repartido.data.error, /Máximo 20 unidades/);
+      assert.equal(await stockDe(ids.oferta), antes);
     });
 
     it('rechaza (400) un producto inexistente', async () => {
@@ -287,16 +315,22 @@ describe('Flujo de negocio Lecco Store', { skip: !urlSegura }, () => {
 
   // ── 4. Métricas ───────────────────────────────────────────────────────────
   describe('Métricas del dashboard', () => {
-    it('los ingresos excluyen pedidos cancelados y el conteo por estado cuadra', async () => {
+    it('los ingresos cuentan solo pedidos confirmados y el conteo por estado cuadra', async () => {
       const { status, data } = await pedir('GET', '/api/stats', { cookie: cookieAdmin });
       assert.equal(status, 200);
-      // Activos: invitado 59.97 (pendiente) + cliente 300.00 (enviado) + última unidad 80.00 (pendiente)
+      // Confirmado (suma): cliente 300.00 (enviado)
+      // Pendientes, aún sin pagar (no suman): invitado 59.97 + última unidad 80.00
       // Cancelado (no suma): pedidoUltima 80.00
-      assert.equal(data.ingresosTotales, 439.97);
+      assert.equal(data.ingresosTotales, 300);
       assert.equal(data.totalPedidos, 4);
       assert.deepEqual(data.pedidosPorEstado, { pendiente: 2, procesando: 0, enviado: 1, entregado: 0, cancelado: 1 });
       assert.equal(data.totalClientes, 1);
       assert.ok(data.productosBajoStock.some(p => p.id === ids.agotada));
+      // Umbral de 2 unidades: con stock 3 (colección) no es una alerta; los más urgentes primero
+      assert.ok(data.productosBajoStock.every(p => p.stock <= 2));
+      assert.ok(!data.productosBajoStock.some(p => p.id === ids.coleccion));
+      const stocks = data.productosBajoStock.map(p => p.stock);
+      assert.deepEqual(stocks, [...stocks].sort((a, b) => a - b));
     });
 
     it('las métricas son solo para admin', async () => {
@@ -357,6 +391,106 @@ describe('Flujo de negocio Lecco Store', { skip: !urlSegura }, () => {
       assert.equal(a.status, 401);
       assert.equal(b.status, 401);
       assert.equal(a.data.error, b.data.error);
+    });
+    it('recuperar contraseña: respuesta neutra, enlace de un solo uso y cierre de sesiones', async () => {
+      const crypto = (await import('node:crypto')).default;
+      const bcrypt = (await import('bcrypt')).default;
+      const hash = (t) => crypto.createHash('sha256').update(t).digest('hex');
+      const u = await prisma.usuario.create({ data: { nombre: 'Olvido', email: 'olvido@test.local', password: await bcrypt.hash('Antigua123', 4) } });
+      const sesion = await login('olvido@test.local', 'Antigua123');
+
+      // Correo registrado e inexistente reciben la misma respuesta; solo el registrado genera token
+      const a = await pedir('POST', '/api/usuarios/olvide-password', { body: { email: 'olvido@test.local' } });
+      const b = await pedir('POST', '/api/usuarios/olvide-password', { body: { email: 'nadie@test.local' } });
+      assert.equal(a.status, 200);
+      assert.deepEqual(a.data, b.data);
+      assert.equal(await prisma.passwordResetToken.count({ where: { usuarioId: u.id } }), 1);
+
+      // Token conocido (en la BD solo se guarda su hash)
+      const token = crypto.randomBytes(32).toString('hex');
+      await prisma.passwordResetToken.deleteMany({ where: { usuarioId: u.id } });
+      await prisma.passwordResetToken.create({ data: { token: hash(token), usuarioId: u.id, expiraEn: new Date(Date.now() + 60000) } });
+
+      assert.equal((await pedir('POST', '/api/usuarios/restablecer-password', { body: { token, password: 'corta' } })).status, 400);
+      const ok = await pedir('POST', '/api/usuarios/restablecer-password', { body: { token, password: 'Nueva12345' } });
+      assert.equal(ok.status, 200);
+      // Un solo uso, la contraseña antigua deja de valer y las sesiones abiertas se cierran
+      assert.equal((await pedir('POST', '/api/usuarios/restablecer-password', { body: { token, password: 'Otra123456' } })).status, 400);
+      assert.equal((await pedir('POST', '/api/usuarios/login', { body: { email: 'olvido@test.local', password: 'Antigua123' } })).status, 401);
+      await login('olvido@test.local', 'Nueva12345');
+      const refresh = sesion.split('; ').find(c => c.startsWith('refreshToken='));
+      assert.equal(await prisma.refreshToken.count({ where: { token: refresh.split('=')[1] } }), 0);
+
+      // Un enlace caducado no sirve
+      const viejo = crypto.randomBytes(32).toString('hex');
+      await prisma.passwordResetToken.create({ data: { token: hash(viejo), usuarioId: u.id, expiraEn: new Date(Date.now() - 1000) } });
+      assert.equal((await pedir('POST', '/api/usuarios/restablecer-password', { body: { token: viejo, password: 'Nueva12345' } })).status, 400);
+    });
+  });
+
+  // ── Seguridad de la cuenta ────────────────────────────────────────────────
+  describe('Seguridad de la cuenta', () => {
+    const email = 'segura@test.local';
+    const perfil = (body, cookie) => pedir('PUT', '/api/usuarios/perfil', { body, cookie });
+
+    before(async () => {
+      const bcrypt = (await import('bcrypt')).default;
+      await prisma.usuario.create({ data: { nombre: 'Segura', email, password: await bcrypt.hash('Password123', 10) } });
+    });
+
+    it('el nombre se cambia sin contraseña; el correo y la contraseña exigen la actual', async () => {
+      const cookie = await login(email, 'Password123');
+      assert.equal((await perfil({ nombre: 'Segura Dos', email, password: '' }, cookie)).status, 200);
+      assert.match((await perfil({ email: 'otra@test.local' }, cookie)).data.error, /contraseña actual/);
+      assert.match((await perfil({ password: 'NuevaClave1' }, cookie)).data.error, /contraseña actual/);
+      const mala = await perfil({ password: 'NuevaClave1', passwordActual: 'incorrecta' }, cookie);
+      assert.equal(mala.status, 400);
+      assert.match(mala.data.error, /no es correcta/);
+    });
+
+    it('cambiar la contraseña cierra las demás sesiones y mantiene la actual', async () => {
+      const otra = await login(email, 'Password123');
+      const esta = await login(email, 'Password123');
+      const res = await perfil({ password: 'NuevaClave1', passwordActual: 'Password123' }, esta);
+      assert.equal(res.status, 200);
+      const nueva = res.headers.getSetCookie().map(c => c.split(';')[0]).filter(c => !c.endsWith('=')).join('; ');
+      assert.equal((await pedir('POST', '/api/usuarios/refresh', { cookie: otra })).status, 403);
+      assert.equal((await pedir('POST', '/api/usuarios/refresh', { cookie: nueva })).status, 200);
+      await login(email, 'NuevaClave1');
+    });
+
+    it('cerrar sesión invalida el refresh token (la cookie llega a /logout)', async () => {
+      const res = await pedir('POST', '/api/usuarios/login', { body: { email, password: 'NuevaClave1' } });
+      const refresh = res.headers.getSetCookie().find(c => c.startsWith('refreshToken=') && !c.startsWith('refreshToken=;'));
+      assert.match(refresh, /Path=\/api\/usuarios;/);
+      const cookie = refresh.split(';')[0];
+      await pedir('POST', '/api/usuarios/logout', { cookie });
+      assert.equal((await pedir('POST', '/api/usuarios/refresh', { cookie })).status, 403);
+    });
+
+    it('espacios y mayúsculas en el correo no saltan el límite de intentos', async () => {
+      const estados = [];
+      for (let i = 0; i < 12; i++) {
+        const variante = ' '.repeat(i) + (i % 2 ? 'fuerza@test.local' : 'FUERZA@test.local');
+        estados.push((await pedir('POST', '/api/usuarios/login', { body: { email: variante, password: 'x' } })).status);
+      }
+      assert.deepEqual(estados.slice(0, 10), Array(10).fill(401));
+      assert.deepEqual(estados.slice(10), [429, 429]);
+    });
+
+    it('los pedidos de WhatsApp sin confirmar solo caducan si se configura el plazo', async () => {
+      const { cancelarPedidosWhatsAppCaducados } = await import('../src/services/pedidosCaducados.js');
+      const stockAntes = await stockDe(ids.oferta);
+      const { data } = await crearPedido([{ productoId: ids.oferta, cantidad: 1 }]);
+      const manana = new Date(Date.now() + 25 * 3600 * 1000);
+      delete process.env.HORAS_RESERVA_WHATSAPP;
+      assert.deepEqual(await cancelarPedidosWhatsAppCaducados(manana), []);
+      process.env.HORAS_RESERVA_WHATSAPP = '24';
+      assert.deepEqual(await cancelarPedidosWhatsAppCaducados(), []); // aún dentro del plazo
+      await prisma.pedido.updateMany({ where: { id: { not: data.pedido.id }, estado: 'pendiente' }, data: { estado: 'procesando' } });
+      assert.deepEqual(await cancelarPedidosWhatsAppCaducados(manana), [data.pedido.id]);
+      assert.equal(await stockDe(ids.oferta), stockAntes);
+      delete process.env.HORAS_RESERVA_WHATSAPP;
     });
   });
 });
