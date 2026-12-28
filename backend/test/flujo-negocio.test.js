@@ -323,7 +323,7 @@ describe('Flujo de negocio Lecco Store', { skip: !urlSegura }, () => {
       // Cancelado (no suma): pedidoUltima 80.00
       assert.equal(data.ingresosTotales, 300);
       assert.equal(data.totalPedidos, 4);
-      assert.deepEqual(data.pedidosPorEstado, { pendiente: 2, procesando: 0, enviado: 1, entregado: 0, cancelado: 1 });
+      assert.deepEqual(data.pedidosPorEstado, { pendiente: 2, procesando: 0, enviado: 1, entregado: 0, vencido: 0, cancelado: 1 });
       assert.equal(data.totalClientes, 1);
       assert.ok(data.productosBajoStock.some(p => p.id === ids.agotada));
       // Umbral de 2 unidades: con stock 3 (colección) no es una alerta; los más urgentes primero
@@ -478,19 +478,46 @@ describe('Flujo de negocio Lecco Store', { skip: !urlSegura }, () => {
       assert.deepEqual(estados.slice(10), [429, 429]);
     });
 
-    it('los pedidos de WhatsApp sin confirmar solo caducan si se configura el plazo', async () => {
-      const { cancelarPedidosWhatsAppCaducados } = await import('../src/services/pedidosCaducados.js');
+    it('los pedidos de WhatsApp sin confirmar solo vencen si se configura el plazo', async () => {
+      const { vencerPedidosWhatsApp } = await import('../src/services/pedidosCaducados.js');
       const stockAntes = await stockDe(ids.oferta);
       const { data } = await crearPedido([{ productoId: ids.oferta, cantidad: 1 }]);
       const manana = new Date(Date.now() + 25 * 3600 * 1000);
       delete process.env.HORAS_RESERVA_WHATSAPP;
-      assert.deepEqual(await cancelarPedidosWhatsAppCaducados(manana), []);
+      assert.deepEqual(await vencerPedidosWhatsApp(manana), []);
       process.env.HORAS_RESERVA_WHATSAPP = '24';
-      assert.deepEqual(await cancelarPedidosWhatsAppCaducados(), []); // aún dentro del plazo
+      assert.deepEqual(await vencerPedidosWhatsApp(), []); // aún dentro del plazo
       await prisma.pedido.updateMany({ where: { id: { not: data.pedido.id }, estado: 'pendiente' }, data: { estado: 'procesando' } });
-      assert.deepEqual(await cancelarPedidosWhatsAppCaducados(manana), [data.pedido.id]);
+      assert.deepEqual(await vencerPedidosWhatsApp(manana), [data.pedido.id]);
       assert.equal(await stockDe(ids.oferta), stockAntes);
       delete process.env.HORAS_RESERVA_WHATSAPP;
+      ids.pedidoVencido = data.pedido.id;
+      const pedido = await prisma.pedido.findUnique({ where: { id: ids.pedidoVencido } });
+      assert.equal(pedido.estado, 'vencido');
+      assert.equal(pedido.telefono, data.pedido.telefono); // se conserva el contacto
+    });
+
+    it('un pedido vencido se retoma al confirmarse y vuelve a descontar el stock una sola vez', async () => {
+      const cambiar = (estado) => pedir('PUT', `/api/pedidos/admin/estado/${ids.pedidoVencido}`, { body: { estado }, cookie: cookieAdmin });
+      const stockAntes = await stockDe(ids.oferta);
+      assert.equal((await cambiar('pendiente')).status, 400); // volvería a vencer enseguida
+      assert.equal((await cambiar('vencido')).status, 400); // vencer es solo automático
+      assert.equal(await stockDe(ids.oferta), stockAntes);
+
+      assert.equal((await cambiar('procesando')).status, 200);
+      assert.equal(await stockDe(ids.oferta), stockAntes - 1);
+    });
+
+    it('un pedido vencido no se retoma sin stock, y cancelarlo no devuelve stock de más', async () => {
+      await prisma.pedido.update({ where: { id: ids.pedidoVencido }, data: { estado: 'vencido' } });
+      const { stock } = await prisma.producto.update({ where: { id: ids.oferta }, data: { stock: 0 } });
+      const cambiar = (estado) => pedir('PUT', `/api/pedidos/admin/estado/${ids.pedidoVencido}`, { body: { estado }, cookie: cookieAdmin });
+      const res = await cambiar('procesando');
+      assert.equal(res.status, 400);
+      assert.match(res.data.error, /Stock insuficiente/);
+      assert.equal((await prisma.pedido.findUnique({ where: { id: ids.pedidoVencido } })).estado, 'vencido');
+      assert.equal((await cambiar('cancelado')).status, 200);
+      assert.equal(await stockDe(ids.oferta), stock);
     });
   });
 });

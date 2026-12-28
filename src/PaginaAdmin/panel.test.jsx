@@ -44,6 +44,17 @@ describe('Panel: pedidos', () => {
         expect(enlaceWhatsAppCliente(pedido(8, 'pendiente', { telefono: null }))).toBeNull();
     });
 
+    it('un pedido vencido invita a retomarlo, avisa si cambió el precio y no vuelve a pendiente', () => {
+        const vencido = pedido(8, 'vencido', { items: [{ productoId: 1, cantidad: 1, precioUnit: '40', producto: { nombre: 'Satie 00', precio: '50' } }] });
+        expect(decodeURIComponent(enlaceWhatsAppCliente(vencido))).toContain('¿Quieres retomarlo?');
+        render(<ToastProvider><AdminPedidos pedidos={[vencido]} onReload={vi.fn()} /></ToastProvider>);
+        const lista = screen.getByLabelText('Cambiar estado del pedido #8');
+        expect(lista).toHaveValue('vencido');
+        expect([...lista.options].map(o => o.value)).not.toContain('pendiente');
+        fireEvent.click(screen.getByText('#8'));
+        expect(screen.getByText('Precio actual: S/ 50')).toBeInTheDocument();
+    });
+
     it('un segundo cambio mientras se guarda no se envía', () => {
         globalThis.fetch = vi.fn(() => new Promise(() => {}));
         render(<ToastProvider><AdminPedidos pedidos={[pedido(8, 'pendiente')]} onReload={vi.fn()} /></ToastProvider>);

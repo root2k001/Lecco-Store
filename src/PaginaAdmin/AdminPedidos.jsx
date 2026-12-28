@@ -147,6 +147,7 @@ function AdminPedidos({ pedidos, onReload, estadoInicial = 'todos' }) {
           <option value="procesando">Procesando</option>
           <option value="enviado">Enviado</option>
           <option value="entregado">Entregado</option>
+          <option value="vencido">Vencido</option>
           <option value="cancelado">Cancelado</option>
         </select>
       </div>
@@ -240,7 +241,9 @@ function AdminPedidos({ pedidos, onReload, estadoInicial = 'todos' }) {
                         value={pedido.estado}
                         onChange={(e) => handleSelectChange(pedido.id, e.target.value)}
                       >
-                        <option value="pendiente">Pendiente</option>
+                        {pedido.estado === 'vencido'
+                          ? <option value="vencido">Vencido</option>
+                          : <option value="pendiente">Pendiente</option>}
                         <option value="procesando">Procesando</option>
                         <option value="enviado">Enviado</option>
                         <option value="entregado">Entregado</option>
@@ -261,6 +264,9 @@ function AdminPedidos({ pedidos, onReload, estadoInicial = 'todos' }) {
                               <div className="pedido-item-meta">
                                 <span>Cant: {item.cantidad}</span>
                                 <span>P/U: S/ {Number(item.precioUnit).toLocaleString('es-PE')}</span>
+                                {pedido.estado === 'vencido' && item.producto && Number(item.producto.precio) !== Number(item.precioUnit) && (
+                                  <span>Precio actual: S/ {Number(item.producto.precio).toLocaleString('es-PE')}</span>
+                                )}
                                 <span className="pedido-item-subtotal">
                                   S/ {(item.cantidad * Number(item.precioUnit)).toLocaleString('es-PE')}
                                 </span>

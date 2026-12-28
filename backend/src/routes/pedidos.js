@@ -12,6 +12,7 @@ import rateLimit from 'express-rate-limit';
 import { notificarPedidoCreado, sincronizarCliente } from '../services/clientesMarketing.js';
 import { enviarConfirmacionPedido } from '../services/correosPedido.js';
 import { aplicarCupon } from '../services/cupones.js';
+import { reservaStock } from '../services/estadosPedido.js';
 
 const { Prisma } = pkg;
 
@@ -306,10 +307,21 @@ router.put('/admin/estado/:id', verifyToken, verifyAdmin, async (req, res) => {
     // Mismo estado (doble clic): nada que cambiar, sin repetir historial ni correo
     if (pedidoPrevio.estado === estado) return res.json(pedidoPrevio);
 
+    // Como "pendiente" volvería a vencer en la siguiente revisión: se retoma ya confirmado
+    if (pedidoPrevio.estado === 'vencido' && estado === 'pendiente') {
+      return res.status(400).json({ error: 'Cuando el cliente confirme, pasa el pedido vencido a "Procesando".' });
+    }
+
     // Ejecutar los cambios de stock y estado atómicamente
     await prisma.$transaction(async (tx) => {
-      // Manejar el stock si cambia el estado respecto a "cancelado"
-      if (pedidoPrevio.estado !== 'cancelado' && estado === 'cancelado') {
+      // Condicionado al estado leído: si el pedido venció o cambió a la vez, no se toca el stock dos veces
+      const { count: cambiado } = await tx.pedido.updateMany({ where: { id, estado: pedidoPrevio.estado }, data: { estado } });
+      if (cambiado === 0) {
+        throw new Error('VALIDATION:El pedido cambió mientras lo editabas. Actualiza la página e inténtalo de nuevo.');
+      }
+
+      // Manejar el stock si el pedido deja de apartarlo (cancelado o vencido) o vuelve a hacerlo
+      if (reservaStock(pedidoPrevio.estado) && !reservaStock(estado)) {
         // Se cancela: regresar el stock
         for (const item of pedidoPrevio.items) {
           await tx.producto.update({
@@ -317,8 +329,8 @@ router.put('/admin/estado/:id', verifyToken, verifyAdmin, async (req, res) => {
             data: { stock: { increment: item.cantidad } }
           });
         }
-      } else if (pedidoPrevio.estado === 'cancelado' && estado !== 'cancelado') {
-        // Se "descancela": volver a descontar el stock, solo si hay suficiente
+      } else if (!reservaStock(pedidoPrevio.estado) && reservaStock(estado)) {
+        // Se retoma: volver a descontar el stock, solo si hay suficiente
         for (const item of pedidoPrevio.items) {
           const { count } = await tx.producto.updateMany({
             where: { id: item.productoId, stock: { gte: item.cantidad } },
@@ -329,12 +341,6 @@ router.put('/admin/estado/:id', verifyToken, verifyAdmin, async (req, res) => {
           }
         }
       }
-
-      // Actualizar el pedido
-      await tx.pedido.update({
-        where: { id },
-        data: { estado }
-      });
 
       // Registrar en el historial dentro de la misma transacción
       let detalleHistorial = `Pedido #${id} del cliente "${pedidoPrevio.usuario?.nombre || 'Invitado'}": estado modificado de "${pedidoPrevio.estado}" a "${estado}".`;
@@ -353,7 +359,7 @@ router.put('/admin/estado/:id', verifyToken, verifyAdmin, async (req, res) => {
     const pedidoActualizado = { ...pedidoPrevio, estado };
 
     // Cancelar o reactivar cambia el gasto del cliente: se actualiza en Brevo
-    if ((pedidoPrevio.estado === 'cancelado') !== (estado === 'cancelado')) {
+    if (reservaStock(pedidoPrevio.estado) !== reservaStock(estado)) {
       sincronizarCliente(pedidoPrevio.usuarioId);
     }
 

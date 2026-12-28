@@ -11,5 +11,8 @@ export const enlaceWhatsAppCliente = (pedido) => {
   const digitos = String(pedido.telefono || '').replace(/\D/g, '');
   const numero = /^9\d{8}$/.test(digitos) ? `51${digitos}` : digitos;
   if (numero.length < 10) return null;
-  return `https://wa.me/${numero}?text=${encodeURIComponent(`Hola, te escribimos de Lecco por tu pedido #${pedido.id}.`)}`;
+  const mensaje = pedido.estado === 'vencido'
+    ? `Hola, te escribimos de Lecco. Tu pedido #${pedido.id} quedó sin confirmar. ¿Quieres retomarlo?`
+    : `Hola, te escribimos de Lecco por tu pedido #${pedido.id}.`;
+  return `https://wa.me/${numero}?text=${encodeURIComponent(mensaje)}`;
 };

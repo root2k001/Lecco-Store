@@ -149,6 +149,7 @@
 .pedido-estado.procesando { background-color: #dbeafe; color: #2563eb; }
 .pedido-estado.enviado { background-color: #fce7f3; color: #db2777; }
 .pedido-estado.entregado { background-color: #d1fae5; color: #059669; }
+.pedido-estado.vencido { background-color: #e7e5e4; color: #44403c; }
 
 .pedido-detalles p {
   margin: 5px 0;

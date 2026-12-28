@@ -1,4 +1,5 @@
 import pkg from '@prisma/client';
+import { ESTADOS_SIN_RESERVA } from './estadosPedido.js';
 
 const { Prisma } = pkg;
 const CERO = new Prisma.Decimal(0);
@@ -9,7 +10,7 @@ const error = (mensaje) => new Error(`VALIDATION:${mensaje}`);
 
 /**
  * Descuento de un cupón sobre un subtotal (Prisma.Decimal), redondeado a céntimos.
- * Lanza VALIDATION:... si el cupón no se puede aplicar. `usos` = pedidos no cancelados con el cupón;
+ * Lanza VALIDATION:... si el cupón no se puede aplicar. `usos` = pedidos no cancelados ni vencidos con el cupón;
  * `unidades` = productos en el carrito (sin dato no se comprueba el mínimo de productos).
  */
 export const calcularDescuento = (cupon, subtotal, { usos = 0, ahora = new Date(), unidades } = {}) => {
@@ -38,7 +39,7 @@ export const calcularDescuento = (cupon, subtotal, { usos = 0, ahora = new Date(
 export const aplicarCupon = async (tx, codigo, subtotal, unidades) => {
   const cupon = await tx.cupon.findUnique({ where: { codigo: codigo.trim().toUpperCase() } });
   const usos = cupon?.usosMax != null
-    ? await tx.pedido.count({ where: { cuponCodigo: cupon.codigo, estado: { not: 'cancelado' } } })
+    ? await tx.pedido.count({ where: { cuponCodigo: cupon.codigo, estado: { notIn: ESTADOS_SIN_RESERVA } } })
     : 0;
   return { cupon, descuento: calcularDescuento(cupon, subtotal, { usos, unidades }) };
 };

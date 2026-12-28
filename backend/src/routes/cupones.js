@@ -6,6 +6,7 @@ import { verifyToken, verifyAdmin } from '../middlewares/authMiddleware.js';
 import { crearCuponSchema, actualizarCuponSchema, validarCuponSchema } from '../validators/cupones.js';
 import { parseId } from '../validators/params.js';
 import { aplicarCupon } from '../services/cupones.js';
+import { ESTADOS_SIN_RESERVA } from '../services/estadosPedido.js';
 
 const { Prisma } = pkg;
 const router = Router();
@@ -44,7 +45,7 @@ router.get('/', verifyToken, verifyAdmin, async (req, res) => {
       prisma.cupon.findMany({ orderBy: { creadoEn: 'desc' } }),
       prisma.pedido.groupBy({
         by: ['cuponCodigo'],
-        where: { cuponCodigo: { not: null }, estado: { not: 'cancelado' } },
+        where: { cuponCodigo: { not: null }, estado: { notIn: ESTADOS_SIN_RESERVA } },
         _count: { _all: true },
         _sum: { descuento: true }
       })
