@@ -5,13 +5,13 @@
 
 .campana-ayuda {
   font-size: 12px;
-  color: #64748b;
+  color: #666;
 }
 
 .campana-error {
   background: #fef2f2;
   color: #b91c1c;
-  border-radius: 6px;
+  border-radius: 0;
   padding: 10px 12px;
   margin-bottom: 12px;
   font-size: 14px;
@@ -44,7 +44,7 @@
   width: 100%;
   max-height: 140px;
   object-fit: cover;
-  border-radius: 6px;
+  border-radius: 0;
 }
 
 .campana-check {
@@ -52,7 +52,7 @@
   align-items: center;
   gap: 8px;
   font-size: 13px;
-  color: #475569;
+  color: #444;
   margin: 4px 0 14px;
   cursor: pointer;
 }
@@ -61,8 +61,8 @@
   margin-top: 8px;
   max-height: 220px;
   overflow-y: auto;
-  border: 1px solid #e2e8f0;
-  border-radius: 6px;
+  border: 1px solid #dcdcda;
+  border-radius: 0;
   padding: 4px;
 }
 
@@ -71,13 +71,13 @@
   align-items: center;
   gap: 8px;
   padding: 6px 8px;
-  border-radius: 4px;
+  border-radius: 0;
   font-size: 14px;
   cursor: pointer;
 }
 
 .campana-producto:hover {
-  background: #f8fafc;
+  background: #fafaf9;
 }
 
 .campana-producto input {
@@ -86,7 +86,7 @@
 
 .campana-producto-precio {
   margin-left: auto;
-  color: #64748b;
+  color: #666;
   font-size: 13px;
 }
 
@@ -107,22 +107,22 @@
 
 /* Filtro activo (p. ej. Pendientes / Publicadas / Todas en Reseñas) */
 .campana-acciones .btn-accion[aria-pressed="true"] {
-  border-color: #111827;
-  color: #111827;
+  border-color: #0b0b0b;
+  color: #0b0b0b;
   font-weight: 600;
 }
 
 .campana-estado-badge {
   display: inline-block;
   padding: 3px 10px;
-  border-radius: 999px;
+  border-radius: 0;
   font-size: 12px;
   font-weight: 600;
 }
 
 .campana-estado-badge.vigente { background: #d1fae5; color: #065f46; }
 .campana-estado-badge.programada { background: #dbeafe; color: #1e40af; }
-.campana-estado-badge.finalizada { background: #f1f5f9; color: #475569; }
+.campana-estado-badge.finalizada { background: #ececea; color: #444; }
 .campana-estado-badge.pausada { background: #fef3c7; color: #92400e; }
 
 .ventas-campana-tabla {
@@ -135,11 +135,11 @@
 .ventas-campana-tabla td {
   text-align: left;
   padding: 8px 4px;
-  border-bottom: 1px solid #f1f5f9;
+  border-bottom: 1px solid #ececea;
 }
 
 .ventas-campana-tabla th {
-  color: #64748b;
+  color: #666;
   font-weight: 500;
   font-size: 12px;
   text-transform: uppercase;

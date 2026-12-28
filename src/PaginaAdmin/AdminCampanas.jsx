@@ -322,18 +322,18 @@ function AdminCampanas() {
               const estado = estadoCampana(c);
               return (
                 <tr key={c.id}>
-                  <td>
+                  <td data-label="Campaña">
                     <div className="pedido-cliente">
                       <span className="pedido-cliente-nombre">{c.titulo}</span>
                       <span className="pedido-cliente-email">/campanas/{c.slug}</span>
                     </div>
                   </td>
-                  <td style={{ whiteSpace: 'nowrap' }}>
+                  <td data-label="Fechas" style={{ whiteSpace: 'nowrap' }}>
                     {new Date(c.inicio).toLocaleDateString('es-PE')} – {new Date(c.fin).toLocaleDateString('es-PE')}
                   </td>
-                  <td><span className={`campana-estado-badge ${estado.clase}`}>{estado.texto}</span></td>
-                  <td>{c.productos.length}</td>
-                  <td>
+                  <td data-label="Estado"><span className={`campana-estado-badge ${estado.clase}`}>{estado.texto}</span></td>
+                  <td data-label="Productos">{c.productos.length}</td>
+                  <td data-label="Acciones">
                     <div className="campana-acciones">
                       <button className="btn-accion btn-editar" onClick={() => editar(c)}>Editar</button>
                       <button className="btn-accion" onClick={() => copiarEnlace(c)}>

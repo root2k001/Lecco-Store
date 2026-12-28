@@ -193,12 +193,14 @@
   display: flex;
   align-items: center;
   gap: 28px;
+  margin-left: 20px;
 }
 
 .carrito-item-precio {
   font-size: 1.15rem;
   font-weight: 500;
   color: #111;
+  white-space: nowrap;
 }
 
 .carrito-item-eliminar {
@@ -482,4 +484,30 @@
 .cupon-form button:disabled {
   opacity: 0.4;
   cursor: not-allowed;
+}
+
+/* Móvil: foto y nombre arriba; cantidad, precio y quitar debajo */
+@media (max-width: 600px) {
+  .carrito-lista .carrito-item {
+    flex-wrap: wrap;
+    row-gap: 16px;
+  }
+
+  .carrito-lista .carrito-item-info {
+    flex: 1 0 calc(100% - 140px);
+    margin-left: 20px;
+  }
+
+  .carrito-lista .carrito-item-cantidad-control {
+    margin-top: 0;
+  }
+
+  .carrito-lista .carrito-item-acciones {
+    gap: 16px;
+    margin-left: auto;
+  }
+
+  .carrito-resumen {
+    padding: 28px 20px;
+  }
 }

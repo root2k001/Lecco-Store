@@ -1,13 +1,20 @@
 import { z } from 'zod';
 import { SLUG_REGEX } from './campanas.js';
 
+// Topes por pedido: crear uno aparta stock al instante, también a invitados
+export const MAX_UNIDADES_PRODUCTO = 10;
+export const MAX_UNIDADES_PEDIDO = 20;
+
 export const crearPedidoSchema = z.object({
   items: z.array(
     z.object({
       productoId: z.number({ required_error: 'ID de producto requerido' }).int().positive('ID de producto inválido'),
       cantidad: z.number({ required_error: 'Cantidad requerida' }).int().positive('La cantidad debe ser mayor a 0')
+        .max(MAX_UNIDADES_PRODUCTO, `Máximo ${MAX_UNIDADES_PRODUCTO} unidades por producto. Para compras grandes, escríbenos por WhatsApp.`)
     })
-  ).min(1, 'El pedido debe contener al menos un producto.'),
+  ).min(1, 'El pedido debe contener al menos un producto.')
+    .refine((items) => items.reduce((n, i) => n + i.cantidad, 0) <= MAX_UNIDADES_PEDIDO,
+      `Máximo ${MAX_UNIDADES_PEDIDO} unidades por pedido. Para compras grandes, escríbenos por WhatsApp.`),
   direccion: z.string().trim().max(255, 'La dirección es demasiado larga.').optional().nullable().or(z.literal('')),
   ciudad: z.string().trim().max(100, 'La ciudad es demasiado larga.').optional().nullable().or(z.literal('')),
   codigoPostal: z.string().trim().max(20, 'El código postal es demasiado largo.').optional().nullable().or(z.literal('')),

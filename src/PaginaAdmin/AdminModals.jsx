@@ -283,43 +283,23 @@ function ProductoModal({ producto, onClose, onSave }) {
                 placeholder="Ej: Negro, Dorado, Carey"
               />
             </div>
-
-            <div className="admin-form-group">
-
-              <input
-                type="checkbox"
-                name="coleccion"
-                checked={form.coleccion}
-                onChange={handleChange}
-              />
-              <label >coleccion</label>
-            </div>
-
-            <div className="admin-form-group" >
-              <input
-                type="checkbox"
-                name="sale"
-                checked={form.sale}
-                onChange={handleChange}
-
-              />
-              <label >Sale</label>
-
-            </div>
-
-            <div className="admin-form-group">
-              <input
-                type="checkbox"
-                id="chk-nuevos-ingresos"
-                name="nuevosingresos"
-                checked={form.nuevosingresos}
-                onChange={handleChange}
-              />
-              <label htmlFor="chk-nuevos-ingresos">Nuevos ingresos</label>
-            </div>
-
           </div>
 
+          <fieldset className="admin-form-casillas">
+            <legend>Mostrar en</legend>
+            <label>
+              <input type="checkbox" name="coleccion" checked={form.coleccion} onChange={handleChange} />
+              Colección
+            </label>
+            <label>
+              <input type="checkbox" name="sale" checked={form.sale} onChange={handleChange} />
+              Sale
+            </label>
+            <label>
+              <input type="checkbox" name="nuevosingresos" checked={form.nuevosingresos} onChange={handleChange} />
+              Nuevos ingresos
+            </label>
+          </fieldset>
 
           {/* ===== ZONA DE IMAGEN ===== */}
           <div className="admin-form-group">

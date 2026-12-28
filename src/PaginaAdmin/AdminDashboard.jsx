@@ -19,13 +19,15 @@ function AdminDashboard() {
   const router = useRouter();
 
   const [activeTab, setActiveTab] = useState('dashboard');
+  const [estadoPedidos, setEstadoPedidos] = useState('todos');
   const [pedidos, setPedidos] = useState([]);
   const [productos, setProductos] = useState([]);
   const [historial, setHistorial] = useState([]);
   const [cargando, setCargando] = useState(true);
 
-  async function cargarDatos() {
-    setCargando(true);
+  // Tras un cambio se recarga en segundo plano: así no se pierden los filtros de la pestaña
+  async function cargarDatos({ enSegundoPlano = false } = {}) {
+    if (!enSegundoPlano) setCargando(true);
     try {
       const [resPedidos, todosLosProductos, resHistorial] = await Promise.all([
         fetch('/api/pedidos/admin/todos', {
@@ -176,7 +178,7 @@ function AdminDashboard() {
             <button
               key={tab.id}
               className={`admin-nav-item ${activeTab === tab.id ? 'active' : ''}`}
-              onClick={() => setActiveTab(tab.id)}
+              onClick={() => { setEstadoPedidos('todos'); setActiveTab(tab.id); }}
             >
               {tab.icon}
               <span>{tab.label}</span>
@@ -206,14 +208,18 @@ function AdminDashboard() {
       {/* Contenido principal */}
       <main className="admin-content">
         {activeTab === 'dashboard' && (
-          <AdminMetricas />
+          <AdminMetricas
+            pedidos={pedidos}
+            onIrA={(tab, estado = 'todos') => { setEstadoPedidos(estado); setActiveTab(tab); }}
+          />
         )}
 
         {activeTab === 'pedidos' && (
           <AdminPedidos
             pedidos={pedidos}
+            estadoInicial={estadoPedidos}
 
-            onReload={cargarDatos}
+            onReload={() => cargarDatos({ enSegundoPlano: true })}
           />
         )}
 
@@ -221,7 +227,7 @@ function AdminDashboard() {
           <AdminProductos
             productos={productos}
 
-            onReload={cargarDatos}
+            onReload={() => cargarDatos({ enSegundoPlano: true })}
           />
         )}
 

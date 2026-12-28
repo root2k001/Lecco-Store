@@ -1,6 +1,7 @@
 'use client';
 
 import { createContext, useState, useContext, useEffect, useCallback, useMemo } from 'react';
+import { renovarSesion, marcarRenovada, RENOVAR_CADA_MS } from '../lib/renovarSesion.js';
 
 const AuthContext = createContext();
 
@@ -51,6 +52,7 @@ export const AuthProvider = ({ children }) => {
                 // Intento de refresco
                 const refreshRes = await fetchApi('/refresh', { method: 'POST' }).catch(() => ({ response: { ok: false } }));
                 if (refreshRes.response?.ok) {
+                    marcarRenovada();
                     const retryRes = await fetchApi('/me').catch(() => ({ response: { ok: false } }));
                     if (retryRes.response?.ok) {
                         setUsuario(retryRes.data.usuario);
@@ -66,11 +68,27 @@ export const AuthProvider = ({ children }) => {
         initAuth();
     }, []);
 
+    // La sesión dura 15 min: se renueva antes de caducar y al volver a la pestaña. Sin esto,
+    // el panel echaba al admin y el pedido de un cliente se guardaba como invitado.
+    const usuarioId = usuario?.id;
+    useEffect(() => {
+        if (!usuarioId) return undefined;
+        const renovar = () => { renovarSesion(); };
+        const alVolver = () => { if (document.visibilityState === 'visible') renovar(); };
+        const intervalo = setInterval(renovar, RENOVAR_CADA_MS);
+        document.addEventListener('visibilitychange', alVolver);
+        return () => {
+            clearInterval(intervalo);
+            document.removeEventListener('visibilitychange', alVolver);
+        };
+    }, [usuarioId]);
+
     const login = useCallback(async (email, password) => {
         const { data } = await fetchApi('/login', {
             method: 'POST',
             body: JSON.stringify({ email, password })
         });
+        marcarRenovada();
         setUsuario(data.usuario);
         return data;
     }, []);

@@ -135,6 +135,15 @@ describe('Flujo de negocio Lecco Store', { skip: !urlSegura }, () => {
       assert.equal((await nombres('g')).length, 4);
     });
 
+    it('parámetros repetidos o negativos no dejan la petición sin respuesta', async () => {
+      const repetido = await pedir('GET', '/api/productos?color=a&color=b');
+      assert.equal(repetido.status, 200);
+      assert.equal(repetido.data.total, 4);
+      const negativo = await pedir('GET', '/api/productos?limit=-5');
+      assert.equal(negativo.status, 200);
+      assert.equal(negativo.data.limit, 1);
+    });
+
     it('ordena por precio de menor a mayor', async () => {
       const { data } = await pedir('GET', '/api/productos?orden=menor_mayor');
       const precios = data.productos.map(p => Number(p.precio));
@@ -172,6 +181,17 @@ describe('Flujo de negocio Lecco Store', { skip: !urlSegura }, () => {
       assert.equal(res.status, 400);
       assert.match(res.data.error, /Stock insuficiente/);
       assert.equal(await stockDe(ids.agotada), 0);
+    });
+
+    it('limita las unidades por producto y por pedido (400) sin tocar el stock', async () => {
+      const antes = await stockDe(ids.oferta);
+      const porProducto = await crearPedido([{ productoId: ids.oferta, cantidad: 11 }]);
+      assert.equal(porProducto.status, 400);
+      assert.match(porProducto.data.error, /Máximo 10 unidades/);
+      const repartido = await crearPedido(Array.from({ length: 3 }, () => ({ productoId: ids.oferta, cantidad: 7 })));
+      assert.equal(repartido.status, 400);
+      assert.match(repartido.data.error, /Máximo 20 unidades/);
+      assert.equal(await stockDe(ids.oferta), antes);
     });
 
     it('rechaza (400) un producto inexistente', async () => {
@@ -405,6 +425,72 @@ describe('Flujo de negocio Lecco Store', { skip: !urlSegura }, () => {
       const viejo = crypto.randomBytes(32).toString('hex');
       await prisma.passwordResetToken.create({ data: { token: hash(viejo), usuarioId: u.id, expiraEn: new Date(Date.now() - 1000) } });
       assert.equal((await pedir('POST', '/api/usuarios/restablecer-password', { body: { token: viejo, password: 'Nueva12345' } })).status, 400);
+    });
+  });
+
+  // ── Seguridad de la cuenta ────────────────────────────────────────────────
+  describe('Seguridad de la cuenta', () => {
+    const email = 'segura@test.local';
+    const perfil = (body, cookie) => pedir('PUT', '/api/usuarios/perfil', { body, cookie });
+
+    before(async () => {
+      const bcrypt = (await import('bcrypt')).default;
+      await prisma.usuario.create({ data: { nombre: 'Segura', email, password: await bcrypt.hash('Password123', 10) } });
+    });
+
+    it('el nombre se cambia sin contraseña; el correo y la contraseña exigen la actual', async () => {
+      const cookie = await login(email, 'Password123');
+      assert.equal((await perfil({ nombre: 'Segura Dos', email, password: '' }, cookie)).status, 200);
+      assert.match((await perfil({ email: 'otra@test.local' }, cookie)).data.error, /contraseña actual/);
+      assert.match((await perfil({ password: 'NuevaClave1' }, cookie)).data.error, /contraseña actual/);
+      const mala = await perfil({ password: 'NuevaClave1', passwordActual: 'incorrecta' }, cookie);
+      assert.equal(mala.status, 400);
+      assert.match(mala.data.error, /no es correcta/);
+    });
+
+    it('cambiar la contraseña cierra las demás sesiones y mantiene la actual', async () => {
+      const otra = await login(email, 'Password123');
+      const esta = await login(email, 'Password123');
+      const res = await perfil({ password: 'NuevaClave1', passwordActual: 'Password123' }, esta);
+      assert.equal(res.status, 200);
+      const nueva = res.headers.getSetCookie().map(c => c.split(';')[0]).filter(c => !c.endsWith('=')).join('; ');
+      assert.equal((await pedir('POST', '/api/usuarios/refresh', { cookie: otra })).status, 403);
+      assert.equal((await pedir('POST', '/api/usuarios/refresh', { cookie: nueva })).status, 200);
+      await login(email, 'NuevaClave1');
+    });
+
+    it('cerrar sesión invalida el refresh token (la cookie llega a /logout)', async () => {
+      const res = await pedir('POST', '/api/usuarios/login', { body: { email, password: 'NuevaClave1' } });
+      const refresh = res.headers.getSetCookie().find(c => c.startsWith('refreshToken=') && !c.startsWith('refreshToken=;'));
+      assert.match(refresh, /Path=\/api\/usuarios;/);
+      const cookie = refresh.split(';')[0];
+      await pedir('POST', '/api/usuarios/logout', { cookie });
+      assert.equal((await pedir('POST', '/api/usuarios/refresh', { cookie })).status, 403);
+    });
+
+    it('espacios y mayúsculas en el correo no saltan el límite de intentos', async () => {
+      const estados = [];
+      for (let i = 0; i < 12; i++) {
+        const variante = ' '.repeat(i) + (i % 2 ? 'fuerza@test.local' : 'FUERZA@test.local');
+        estados.push((await pedir('POST', '/api/usuarios/login', { body: { email: variante, password: 'x' } })).status);
+      }
+      assert.deepEqual(estados.slice(0, 10), Array(10).fill(401));
+      assert.deepEqual(estados.slice(10), [429, 429]);
+    });
+
+    it('los pedidos de WhatsApp sin confirmar solo caducan si se configura el plazo', async () => {
+      const { cancelarPedidosWhatsAppCaducados } = await import('../src/services/pedidosCaducados.js');
+      const stockAntes = await stockDe(ids.oferta);
+      const { data } = await crearPedido([{ productoId: ids.oferta, cantidad: 1 }]);
+      const manana = new Date(Date.now() + 25 * 3600 * 1000);
+      delete process.env.HORAS_RESERVA_WHATSAPP;
+      assert.deepEqual(await cancelarPedidosWhatsAppCaducados(manana), []);
+      process.env.HORAS_RESERVA_WHATSAPP = '24';
+      assert.deepEqual(await cancelarPedidosWhatsAppCaducados(), []); // aún dentro del plazo
+      await prisma.pedido.updateMany({ where: { id: { not: data.pedido.id }, estado: 'pendiente' }, data: { estado: 'procesando' } });
+      assert.deepEqual(await cancelarPedidosWhatsAppCaducados(manana), [data.pedido.id]);
+      assert.equal(await stockDe(ids.oferta), stockAntes);
+      delete process.env.HORAS_RESERVA_WHATSAPP;
     });
   });
 });
