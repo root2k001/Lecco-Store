@@ -232,6 +232,7 @@ function AdminProductos({ productos, onReload }) {
 
           onClose={() => { setMostrarModal(false); setModalProducto(null); }}
           onSave={handleSave}
+          onConflictoStock={onReload}
         />
       )}
 

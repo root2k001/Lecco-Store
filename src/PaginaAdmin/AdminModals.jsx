@@ -31,7 +31,7 @@ function cuerpoProducto(form, { esEdicion, stockInicial }) {
   return cuerpo;
 }
 
-function ProductoModal({ producto, onClose, onSave }) {
+function ProductoModal({ producto, onClose, onSave, onConflictoStock }) {
   const esEdicion = !!producto;
 
   const [form, setForm] = useState({
@@ -211,6 +211,7 @@ function ProductoModal({ producto, onClose, onSave }) {
 
       if (!res.ok) {
         const data = await res.json();
+        if (res.status === 409) onConflictoStock?.();
         throw new Error(data.error || (res.status === 409
           ? 'El stock cambió mientras editabas. Recarga el producto e inténtalo de nuevo.'
           : 'Error al guardar'));

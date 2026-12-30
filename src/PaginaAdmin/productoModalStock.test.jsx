@@ -1,6 +1,9 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
+import { useState } from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { ProductoModal } from './AdminModals.jsx';
+import AdminProductos from './AdminProductos.jsx';
+import { ToastProvider } from '../context/ToastContext';
 
 const json = (data, ok = true, status = ok ? 200 : 400) => Promise.resolve({
     ok, status, json: () => Promise.resolve(data)
@@ -53,5 +56,38 @@ describe('ProductoModal: stock al editar', () => {
         fireEvent.submit(screen.getByRole('button', { name: 'Guardar cambios' }).closest('form'));
 
         expect(await screen.findByText('El stock cambió mientras editabas. Recarga el producto e inténtalo de nuevo.')).toBeInTheDocument();
+    });
+});
+
+describe('AdminProductos: reabrir tras un 409 de stock', () => {
+    afterEach(() => vi.unstubAllGlobals());
+
+    it('después de un 409, al cerrar y reabrir el producto muestra el stock actual', async () => {
+        const inicial = { ...producto, nombre: 'Satie 00', stock: 10 };
+        vi.stubGlobal('fetch', vi.fn(() => json({
+            error: 'El stock cambió mientras editabas. Recarga el producto e inténtalo de nuevo.'
+        }, false, 409)));
+
+        function Panel() {
+            const [productos, setProductos] = useState([inicial]);
+            return (
+                <ToastProvider>
+                    <AdminProductos
+                        productos={productos}
+                        onReload={() => setProductos([{ ...inicial, stock: 7 }])}
+                    />
+                </ToastProvider>
+            );
+        }
+
+        render(<Panel />);
+        fireEvent.click(screen.getByTitle('Editar producto'));
+        fireEvent.change(document.querySelector('.admin-modal input[name="stock"]'), { target: { value: '6' } });
+        fireEvent.submit(screen.getByRole('button', { name: 'Guardar cambios' }).closest('form'));
+        expect(await screen.findByText('El stock cambió mientras editabas. Recarga el producto e inténtalo de nuevo.')).toBeInTheDocument();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+        fireEvent.click(screen.getByTitle('Editar producto'));
+        expect(document.querySelector('.admin-modal input[name="stock"]')).toHaveValue(7);
     });
 });
