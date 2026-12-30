@@ -34,11 +34,6 @@ const aplicarPagoAlPedido = async (pago, pedidoId, intento = 0) => {
 
   const idPago = String(pago.id);
 
-  // Un pedido puede tener varios intentos: un intento posterior fallido no pisa uno aprobado
-  if (pedido.estadoPago === 'aprobado' && pedido.mpPagoId && pedido.mpPagoId !== idPago) {
-    return resultadoDe(pedidoId, pedido);
-  }
-
   let estadoPago = mapearEstadoPago(pago.status);
 
   // Defensa extra: el importe cobrado debe cubrir el total del pedido
@@ -60,6 +55,21 @@ const aplicarPagoAlPedido = async (pago, pedidoId, intento = 0) => {
       { level: 'error', extra: { pedidoId, pagoId: idPago, estado: pedido.estado } }
     );
     estadoPago = 'revision';
+  }
+
+  // Un intento de OTRO pago no pisa un cobro ya registrado (aprobado, revisión o
+  // reembolso). Si el segundo también cobró, se deja el primero y se avisa: guardar
+  // ambos ids exigiría otra columna.
+  const cobroRegistrado = pedido.estadoPago === 'aprobado' || pedido.estadoPago === 'revision' || pedido.estadoPago === 'reembolsado';
+  if (cobroRegistrado && pedido.mpPagoId && pedido.mpPagoId !== idPago) {
+    if (estadoPago === 'aprobado' || estadoPago === 'revision') {
+      console.error(`[MercadoPago] Pago ${idPago} aprobado para el pedido #${pedidoId}, que ya tiene el cobro ${pedido.mpPagoId} en ${pedido.estadoPago}.`);
+      Sentry.captureMessage('Segundo cobro de Mercado Pago sobre un pedido ya cobrado', {
+        level: 'error',
+        extra: { pedidoId, pagoId: idPago, pagoRegistrado: pedido.mpPagoId, estadoPago: pedido.estadoPago }
+      });
+    }
+    return resultadoDe(pedidoId, pedido);
   }
 
   // Motivo que da MP (cc_rejected_high_risk, cc_rejected_insufficient_amount, accredited...)

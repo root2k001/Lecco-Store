@@ -513,4 +513,83 @@ describe('Flujo de pago con Mercado Pago', { skip: !urlSegura && 'define TEST_DA
     assert.equal(pedido.estado, 'procesando');
     assert.equal(await stock(), stockTrasPedido);
   });
+
+  it('el rechazo de otro intento no borra un pago en revisión de un pedido cancelado', async () => {
+    const pedidoCreado = await crearPedidoMPLocal();
+    const pedidoId = pedidoCreado.id;
+    await devolverStockDelPedido(pedidoId, 'cancelado');
+    mp.pagos['9001'] = { id: 9001, status: 'approved', external_reference: String(pedidoId), transaction_amount: 100, currency_id: 'PEN' };
+    mp.pagos['9002'] = { id: 9002, status: 'rejected', status_detail: 'cc_rejected_other_reason', external_reference: String(pedidoId), transaction_amount: 100, currency_id: 'PEN' };
+
+    await webhook(9001);
+    let pedido = await prisma.pedido.findUnique({ where: { id: pedidoId } });
+    assert.equal(pedido.estado, 'cancelado');
+    assert.equal(pedido.estadoPago, 'revision');
+    assert.equal(pedido.mpPagoId, '9001');
+
+    await webhook(9002);
+    pedido = await prisma.pedido.findUnique({ where: { id: pedidoId } });
+    assert.equal(pedido.estado, 'cancelado');
+    assert.equal(pedido.estadoPago, 'revision');
+    assert.equal(pedido.mpPagoId, '9001');
+  });
+
+  it('el rechazo de otro intento no borra una revisión por importe menor', async () => {
+    const pedidoCreado = await crearPedidoMPLocal();
+    const pedidoId = pedidoCreado.id;
+    mp.pagos['9101'] = { id: 9101, status: 'approved', external_reference: String(pedidoId), transaction_amount: 1, currency_id: 'PEN' };
+    mp.pagos['9102'] = { id: 9102, status: 'rejected', status_detail: 'cc_rejected_insufficient_amount', external_reference: String(pedidoId), transaction_amount: 100, currency_id: 'PEN' };
+    mp.pagos['9103'] = { id: 9103, status: 'pending', external_reference: String(pedidoId), transaction_amount: 100, currency_id: 'PEN' };
+
+    await webhook(9101);
+    let pedido = await prisma.pedido.findUnique({ where: { id: pedidoId } });
+    assert.equal(pedido.estadoPago, 'revision');
+    assert.equal(pedido.mpPagoId, '9101');
+
+    await webhook(9102);
+    await webhook(9103);
+    pedido = await prisma.pedido.findUnique({ where: { id: pedidoId } });
+    assert.equal(pedido.estadoPago, 'revision');
+    assert.equal(pedido.mpPagoId, '9101');
+    assert.equal(pedido.estado, 'pendiente');
+  });
+
+  it('un reembolso del mismo pago en revisión sí se registra', async () => {
+    const pedidoCreado = await crearPedidoMPLocal();
+    const pedidoId = pedidoCreado.id;
+    await devolverStockDelPedido(pedidoId, 'cancelado');
+    mp.pagos['9201'] = { id: 9201, status: 'approved', external_reference: String(pedidoId), transaction_amount: 100, currency_id: 'PEN' };
+    await webhook(9201);
+    mp.pagos['9201'] = { id: 9201, status: 'refunded', status_detail: 'refunded', external_reference: String(pedidoId), transaction_amount: 100, currency_id: 'PEN' };
+    await webhook(9201);
+
+    const pedido = await prisma.pedido.findUnique({ where: { id: pedidoId } });
+    assert.equal(pedido.estado, 'cancelado');
+    assert.equal(pedido.estadoPago, 'reembolsado');
+    assert.equal(pedido.mpPagoId, '9201');
+  });
+
+  it('si otro pago queda aprobado mientras el primero está en revisión, no se pierde ninguno en silencio', async () => {
+    const pedidoCreado = await crearPedidoMPLocal();
+    const pedidoId = pedidoCreado.id;
+    await devolverStockDelPedido(pedidoId, 'cancelado');
+    mp.pagos['9301'] = { id: 9301, status: 'approved', external_reference: String(pedidoId), transaction_amount: 100, currency_id: 'PEN' };
+    mp.pagos['9302'] = { id: 9302, status: 'approved', external_reference: String(pedidoId), transaction_amount: 100, currency_id: 'PEN' };
+
+    await webhook(9301);
+    const errores = [];
+    const errorOriginal = console.error;
+    console.error = (...args) => { errores.push(args.join(' ')); };
+    try {
+      await webhook(9302);
+    } finally {
+      console.error = errorOriginal;
+    }
+
+    const pedido = await prisma.pedido.findUnique({ where: { id: pedidoId } });
+    assert.equal(pedido.estado, 'cancelado');
+    assert.equal(pedido.estadoPago, 'revision');
+    assert.equal(pedido.mpPagoId, '9301');
+    assert.ok(errores.some(e => e.includes('9302') && e.includes('9301')));
+  });
 });
