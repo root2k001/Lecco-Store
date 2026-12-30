@@ -57,16 +57,22 @@ function AdminProductos({ productos, onReload }) {
     }
   };
 
-  const actualizarStockRapido = async (id, nuevoStock) => {
+  const actualizarStockRapido = async (id, nuevoStock, stockEsperado) => {
     try {
       const res = await fetch(`/api/productos/${id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
-        body: JSON.stringify({ stock: parseInt(nuevoStock, 10) })
+        body: JSON.stringify({ stock: parseInt(nuevoStock, 10), stockEsperado })
       });
       if (res.ok) onReload();
-      else addToast('No se pudo actualizar el stock', 'error');
+      else {
+        const data = await res.json().catch(() => null);
+        addToast(data?.error || (res.status === 409
+          ? 'El stock cambió mientras editabas. Recarga el producto e inténtalo de nuevo.'
+          : 'No se pudo actualizar el stock'), 'error');
+        if (res.status === 409) onReload();
+      }
     } catch (error) {
       console.error(error);
     }
@@ -162,7 +168,7 @@ function AdminProductos({ productos, onReload }) {
                           return;
                         }
                         if (val !== producto.stock) {
-                          actualizarStockRapido(producto.id, val);
+                          actualizarStockRapido(producto.id, val, producto.stock);
                         }
                       }}
                       onKeyDown={(e) => {
