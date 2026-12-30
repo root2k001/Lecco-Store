@@ -356,4 +356,161 @@ describe('Flujo de pago con Mercado Pago', { skip: !urlSegura && 'define TEST_DA
       console.warn = warnOriginal;
     }
   });
+
+  // Pedido MP directo en BD: las pruebas de carrera no deben chocar con el límite de creación.
+  const crearPedidoMPLocal = () => prisma.$transaction(async (tx) => {
+    await tx.producto.update({ where: { id: productoId }, data: { stock: { decrement: 2 } } });
+    return tx.pedido.create({
+      data: {
+        total: '100.00',
+        direccion: 'Av. Test 1',
+        ciudad: 'Lima',
+        metodoPago: 'mercadopago',
+        items: { create: [{ productoId, cantidad: 2, precioUnit: '50.00' }] }
+      }
+    });
+  });
+
+  // Reproduce la ventana entre leer el pedido y escribir el pago: otra operación cambia el estado.
+  const alLeerPedido = (pedidoId, duranteLaLectura) => {
+    const original = prisma.pedido.findUnique.bind(prisma.pedido);
+    let pendiente = true;
+    prisma.pedido.findUnique = async (args) => {
+      const pedido = await original(args);
+      if (pendiente && pedido?.id === pedidoId) {
+        pendiente = false;
+        await duranteLaLectura();
+      }
+      return pedido;
+    };
+    return () => { prisma.pedido.findUnique = original; };
+  };
+
+  const devolverStockDelPedido = async (pedidoId, estado) => {
+    await prisma.$transaction(async (tx) => {
+      await tx.pedido.update({ where: { id: pedidoId }, data: { estado } });
+      const items = await tx.itemPedido.findMany({ where: { pedidoId } });
+      for (const item of items) {
+        await tx.producto.update({ where: { id: item.productoId }, data: { stock: { increment: item.cantidad } } });
+      }
+    });
+  };
+
+  it('si la aprobación coincide con una cancelación, el pedido no vuelve a preparación y el pago queda en revisión', async () => {
+    const pedidoCreado = await crearPedidoMPLocal();
+    const pedidoId = pedidoCreado.id;
+    const stockTrasPedido = await stock();
+    mp.pagos['8001'] = { id: 8001, status: 'approved', external_reference: String(pedidoId), transaction_amount: 100, currency_id: 'PEN' };
+
+    const restaurar = alLeerPedido(pedidoId, () => devolverStockDelPedido(pedidoId, 'cancelado'));
+    try {
+      assert.equal((await webhook(8001)).status, 200);
+    } finally {
+      restaurar();
+    }
+
+    const pedido = await prisma.pedido.findUnique({ where: { id: pedidoId } });
+    assert.equal(pedido.estado, 'cancelado');
+    assert.equal(pedido.estadoPago, 'revision');
+    assert.equal(await stock(), stockTrasPedido + 2);
+  });
+
+  it('si la aprobación coincide con un vencimiento, el pedido no vuelve a preparación y el pago queda en revisión', async () => {
+    const pedidoCreado = await crearPedidoMPLocal();
+    const pedidoId = pedidoCreado.id;
+    const stockTrasPedido = await stock();
+    mp.pagos['8002'] = { id: 8002, status: 'approved', external_reference: String(pedidoId), transaction_amount: 100, currency_id: 'PEN' };
+
+    const restaurar = alLeerPedido(pedidoId, () => devolverStockDelPedido(pedidoId, 'vencido'));
+    try {
+      assert.equal((await webhook(8002)).status, 200);
+    } finally {
+      restaurar();
+    }
+
+    const pedido = await prisma.pedido.findUnique({ where: { id: pedidoId } });
+    assert.equal(pedido.estado, 'vencido');
+    assert.equal(pedido.estadoPago, 'revision');
+    assert.equal(await stock(), stockTrasPedido + 2);
+  });
+
+  it('un pago aprobado de un pedido ya vencido queda en revisión y no lo reactiva', async () => {
+    const pedidoCreado = await crearPedidoMPLocal();
+    const pedidoId = pedidoCreado.id;
+    const stockTrasPedido = await stock();
+    await devolverStockDelPedido(pedidoId, 'vencido');
+    mp.pagos['8003'] = { id: 8003, status: 'approved', external_reference: String(pedidoId), transaction_amount: 100, currency_id: 'PEN' };
+
+    await webhook(8003);
+    const pedido = await prisma.pedido.findUnique({ where: { id: pedidoId } });
+    assert.equal(pedido.estado, 'vencido');
+    assert.equal(pedido.estadoPago, 'revision');
+    assert.equal(await stock(), stockTrasPedido + 2);
+  });
+
+  it('un rechazo simultáneo no sobrescribe un pago ya aprobado', async () => {
+    const pedidoCreado = await crearPedidoMPLocal();
+    const pedidoId = pedidoCreado.id;
+    mp.pagos['8101'] = { id: 8101, status: 'approved', external_reference: String(pedidoId), transaction_amount: 100, currency_id: 'PEN' };
+    mp.pagos['8102'] = { id: 8102, status: 'rejected', status_detail: 'cc_rejected_other_reason', external_reference: String(pedidoId), transaction_amount: 100, currency_id: 'PEN' };
+
+    const original = prisma.pedido.findUnique.bind(prisma.pedido);
+    let liberar;
+    const pausa = new Promise((resolve) => { liberar = resolve; });
+    let lecturas = 0;
+    prisma.pedido.findUnique = async (args) => {
+      const pedido = await original(args);
+      lecturas += 1;
+      if (lecturas === 1) await pausa;
+      return pedido;
+    };
+
+    try {
+      const rechazo = webhook(8102);
+      const inicio = Date.now();
+      while (lecturas < 1 && Date.now() - inicio < 2000) await new Promise(r => setTimeout(r, 10));
+      assert.equal(lecturas, 1);
+      assert.equal((await webhook(8101)).status, 200);
+      liberar();
+      assert.equal((await rechazo).status, 200);
+    } finally {
+      prisma.pedido.findUnique = original;
+    }
+
+    const pedido = await prisma.pedido.findUnique({ where: { id: pedidoId } });
+    assert.equal(pedido.estadoPago, 'aprobado');
+    assert.equal(pedido.estado, 'procesando');
+    assert.equal(pedido.mpPagoId, '8101');
+  });
+
+  it('un reembolso del mismo pago aprobado se registra y no devuelve el stock otra vez', async () => {
+    const pedidoCreado = await crearPedidoMPLocal();
+    const pedidoId = pedidoCreado.id;
+    const stockTrasPedido = await stock();
+    mp.pagos['8201'] = { id: 8201, status: 'approved', external_reference: String(pedidoId), transaction_amount: 100, currency_id: 'PEN' };
+    await webhook(8201);
+    mp.pagos['8201'] = { id: 8201, status: 'refunded', status_detail: 'refunded', external_reference: String(pedidoId), transaction_amount: 100, currency_id: 'PEN' };
+    await webhook(8201);
+    await webhook(8201);
+
+    const pedido = await prisma.pedido.findUnique({ where: { id: pedidoId } });
+    assert.equal(pedido.estadoPago, 'reembolsado');
+    assert.equal(pedido.estado, 'procesando');
+    assert.equal(await stock(), stockTrasPedido);
+  });
+
+  it('repetir la notificación de un pago aprobado no cambia el pedido ni el stock', async () => {
+    const pedidoCreado = await crearPedidoMPLocal();
+    const pedidoId = pedidoCreado.id;
+    const stockTrasPedido = await stock();
+    mp.pagos['8301'] = { id: 8301, status: 'approved', external_reference: String(pedidoId), transaction_amount: 100, currency_id: 'PEN' };
+    await webhook(8301);
+    await webhook(8301);
+    await pedir('POST', '/api/pedidos/pago/confirmar', { body: { pagoId: '8301' } });
+
+    const pedido = await prisma.pedido.findUnique({ where: { id: pedidoId } });
+    assert.equal(pedido.estadoPago, 'aprobado');
+    assert.equal(pedido.estado, 'procesando');
+    assert.equal(await stock(), stockTrasPedido);
+  });
 });
