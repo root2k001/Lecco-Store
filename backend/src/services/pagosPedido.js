@@ -2,28 +2,37 @@ import * as Sentry from '@sentry/node';
 import prisma from '../prisma.js';
 import { obtenerPago, mapearEstadoPago } from './mercadoPagoService.js';
 import { enviarConfirmacionPedido } from './correosPedido.js';
+import { reservaStock } from './estadosPedido.js';
+
+const MAX_REINTENTOS = 3;
+
+const resultadoDe = (pedidoId, pedido) => ({
+  pedidoId,
+  estadoPago: pedido.estadoPago,
+  estado: pedido.estado,
+  detalle: pedido.mpDetalleEstado ?? null
+});
 
 /**
  * Sincroniza un pago de Mercado Pago con su pedido. Idempotente: se puede
  * llamar desde el webhook y desde la página de retorno sin efectos duplicados.
  * El estado SIEMPRE se lee de la API de MP (nunca de lo que envía el cliente).
+ * Las escrituras se condicionan al estado de pago y al estado del pedido leídos:
+ * si el pedido se canceló, venció o ya tenía otro cobro, se relee y se aplica la misma regla.
  * @returns {Promise<{ pedidoId: number, estadoPago: string, estado: string } | null>}
  */
 export const sincronizarPagoMercadoPago = async (pagoId) => {
   const pago = await obtenerPago(pagoId);
   const pedidoId = Number.parseInt(pago?.external_reference, 10);
   if (!Number.isInteger(pedidoId) || pedidoId <= 0) return null;
+  return aplicarPagoAlPedido(pago, pedidoId);
+};
 
+const aplicarPagoAlPedido = async (pago, pedidoId, intento = 0) => {
   const pedido = await prisma.pedido.findUnique({ where: { id: pedidoId } });
   if (!pedido || pedido.metodoPago !== 'mercadopago') return null;
 
   const idPago = String(pago.id);
-  const resultado = { pedidoId, estadoPago: pedido.estadoPago, estado: pedido.estado, detalle: pedido.mpDetalleEstado ?? null };
-
-  // Un pedido puede tener varios intentos: un intento posterior fallido no pisa uno aprobado
-  if (pedido.estadoPago === 'aprobado' && pedido.mpPagoId && pedido.mpPagoId !== idPago) {
-    return resultado;
-  }
 
   let estadoPago = mapearEstadoPago(pago.status);
 
@@ -37,12 +46,30 @@ export const sincronizarPagoMercadoPago = async (pagoId) => {
     }
   }
 
-  // Pago aprobado de un pedido ya cancelado (p. ej. por checkout caducado): su stock se
-  // devolvió, así que no pasa a preparación; queda en revisión para el admin.
-  if (estadoPago === 'aprobado' && pedido.estado === 'cancelado') {
-    console.error(`[MercadoPago] Pago ${idPago} aprobado para el pedido #${pedidoId}, que está cancelado.`);
-    Sentry.captureMessage('Pago aprobado de un pedido cancelado', { level: 'error', extra: { pedidoId, pagoId: idPago } });
+  // Pago aprobado de un pedido ya cancelado o vencido: su stock se devolvió, así que
+  // no pasa a preparación; queda en revisión para el admin.
+  if (estadoPago === 'aprobado' && !reservaStock(pedido.estado)) {
+    console.error(`[MercadoPago] Pago ${idPago} aprobado para el pedido #${pedidoId}, que está ${pedido.estado}.`);
+    Sentry.captureMessage(
+      pedido.estado === 'cancelado' ? 'Pago aprobado de un pedido cancelado' : 'Pago aprobado de un pedido vencido',
+      { level: 'error', extra: { pedidoId, pagoId: idPago, estado: pedido.estado } }
+    );
     estadoPago = 'revision';
+  }
+
+  // Un intento de OTRO pago no pisa un cobro ya registrado (aprobado, revisión o
+  // reembolso). Si el segundo también cobró, se deja el primero y se avisa: guardar
+  // ambos ids exigiría otra columna.
+  const cobroRegistrado = pedido.estadoPago === 'aprobado' || pedido.estadoPago === 'revision' || pedido.estadoPago === 'reembolsado';
+  if (cobroRegistrado && pedido.mpPagoId && pedido.mpPagoId !== idPago) {
+    if (estadoPago === 'aprobado' || estadoPago === 'revision') {
+      console.error(`[MercadoPago] Pago ${idPago} aprobado para el pedido #${pedidoId}, que ya tiene el cobro ${pedido.mpPagoId} en ${pedido.estadoPago}.`);
+      Sentry.captureMessage('Segundo cobro de Mercado Pago sobre un pedido ya cobrado', {
+        level: 'error',
+        extra: { pedidoId, pagoId: idPago, pagoRegistrado: pedido.mpPagoId, estadoPago: pedido.estadoPago }
+      });
+    }
+    return resultadoDe(pedidoId, pedido);
   }
 
   // Motivo que da MP (cc_rejected_high_risk, cc_rejected_insufficient_amount, accredited...)
@@ -53,13 +80,31 @@ export const sincronizarPagoMercadoPago = async (pagoId) => {
   if (estadoPago === 'aprobado' && pedido.estado === 'pendiente') data.estado = 'procesando';
 
   const cambio = data.estadoPago !== pedido.estadoPago || idPago !== pedido.mpPagoId || detalle !== pedido.mpDetalleEstado;
+  const reintentar = async () => {
+    if (intento + 1 >= MAX_REINTENTOS) {
+      const actual = await prisma.pedido.findUnique({ where: { id: pedidoId } });
+      return actual ? resultadoDe(pedidoId, actual) : null;
+    }
+    return aplicarPagoAlPedido(pago, pedidoId, intento + 1);
+  };
+
   if (estadoPago === 'aprobado' && pedido.estadoPago !== 'aprobado') {
-    // Primera aprobación: update condicionado para que, si el webhook y la página de retorno
-    // llegan a la vez, solo uno confirme el pedido por correo (fire-and-forget)
-    const { count } = await prisma.pedido.updateMany({ where: { id: pedidoId, estadoPago: { not: 'aprobado' } }, data });
+    // Primera aprobación: condicionada al estado de pago y al estado del pedido leídos.
+    // Si el webhook y la página de retorno llegan a la vez, solo uno confirma por correo.
+    // Si entretanto otro cobro dejó el pedido en revisión, o se canceló o venció, se relee.
+    const { count } = await prisma.pedido.updateMany({
+      where: { id: pedidoId, estadoPago: pedido.estadoPago, estado: pedido.estado },
+      data
+    });
     if (count === 1) enviarConfirmacionPedido(pedidoId, { pagado: true });
+    else return reintentar();
   } else if (cambio || data.estado) {
-    await prisma.pedido.update({ where: { id: pedidoId }, data });
+    // El resto de escrituras también exige el estado de pago leído: un rechazo
+    // simultáneo no pisa una aprobación, y un reembolso del mismo pago sí entra.
+    const where = { id: pedidoId, estadoPago: pedido.estadoPago };
+    if (data.estado) where.estado = pedido.estado;
+    const { count } = await prisma.pedido.updateMany({ where, data });
+    if (count === 0) return reintentar();
   }
 
   // Un rechazo no es un error del código, pero conviene verlo: log y aviso en Sentry agrupado por motivo
