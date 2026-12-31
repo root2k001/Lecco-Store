@@ -13,6 +13,7 @@ import AuthModal from '../AuthModal/AuthModal'
 import { useModalAccesible } from '../../lib/useModalAccesible'
 import { useCarruselArrastrable } from '../../lib/useCarruselArrastrable.js'
 import { CLAVE_CAMPANAS_ACTIVAS, obtenerCampanasActivas } from '../../utils/campanasApi.js'
+import { mensajeTopeCantidad } from '../../lib/limitesPedido.js'
 
 function Cabecera() {
     const { carrito, eliminarDelCarrito, agregarAlCarrito, incrementarCantidad, decrementarCantidad } = useCarrito()
@@ -149,9 +150,9 @@ function Cabecera() {
                                                         <button
                                                             className="btn-cantidad"
                                                             onClick={() => incrementarCantidad(item.id)}
-                                                            title={item.quantity >= (item.stock !== undefined ? item.stock : Infinity) ? "Límite de stock alcanzado" : "Aumentar cantidad"}
-                                                            disabled={item.quantity >= (item.stock !== undefined ? item.stock : Infinity)}
-                                                            style={item.quantity >= (item.stock !== undefined ? item.stock : Infinity) ? { opacity: 0.5, cursor: 'not-allowed' } : {}}
+                                                            title={mensajeTopeCantidad(item, carrito) || "Aumentar cantidad"}
+                                                            disabled={Boolean(mensajeTopeCantidad(item, carrito))}
+                                                            style={mensajeTopeCantidad(item, carrito) ? { opacity: 0.5, cursor: 'not-allowed' } : {}}
                                                         >
                                                             +
                                                         </button>

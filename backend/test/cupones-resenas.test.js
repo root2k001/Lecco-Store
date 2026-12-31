@@ -37,7 +37,7 @@ describe('Cupones y reseñas', { skip: !urlSegura && 'define TEST_DATABASE_URL (
     return res.headers.getSetCookie().map(c => c.split(';')[0]).join('; ');
   };
 
-  const comprar = (body, cookie) => pedir('POST', '/api/pedidos', { body: { items: [{ productoId, cantidad: 2 }], ...body }, cookie });
+  const comprar = (body, cookie) => pedir('POST', '/api/pedidos', { body: { items: [{ productoId, cantidad: 2 }], direccion: 'Av. Test 123', ciudad: 'Lima', telefono: '999000111', ...body }, cookie });
 
   before(async () => {
     process.env.DATABASE_URL = TEST_DATABASE_URL;
@@ -143,7 +143,7 @@ describe('Cupones y reseñas', { skip: !urlSegura && 'define TEST_DATABASE_URL (
       const dos = await comprar({ cupon: 'TRESX' }); // 2 unidades
       assert.equal(dos.status, 400);
       assert.match(dos.data.error, /al menos 3 productos/);
-      const tres = await pedir('POST', '/api/pedidos', { body: { items: [{ productoId, cantidad: 3 }], cupon: 'TRESX' } });
+      const tres = await pedir('POST', '/api/pedidos', { body: { items: [{ productoId, cantidad: 3 }], cupon: 'TRESX', direccion: 'Av. Test 123', ciudad: 'Lima', telefono: '999000111' } });
       assert.equal(tres.status, 201);
       assert.equal(Number(tres.data.pedido.descuento), 15);
     });
@@ -182,7 +182,7 @@ describe('Cupones y reseñas', { skip: !urlSegura && 'define TEST_DATABASE_URL (
     let pedidoCliente;
 
     before(async () => {
-      const r = await pedir('POST', '/api/pedidos', { body: { items: [{ productoId: caroId, cantidad: 1 }] }, cookie: cookieCliente });
+      const r = await pedir('POST', '/api/pedidos', { body: { items: [{ productoId: caroId, cantidad: 1 }], direccion: 'Av. Test 123', ciudad: 'Lima', telefono: '999000111' }, cookie: cookieCliente });
       pedidoCliente = r.data.pedido.id;
     });
 

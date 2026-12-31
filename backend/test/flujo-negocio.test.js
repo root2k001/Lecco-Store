@@ -63,7 +63,7 @@ describe('Flujo de negocio Lecco Store', { skip: !urlSegura }, () => {
   const stockDe = async (id) => (await prisma.producto.findUnique({ where: { id } })).stock;
 
   const crearPedido = (items, cookie) =>
-    pedir('POST', '/api/pedidos', { body: { items, direccion: 'Av. Test 123', ciudad: 'Lima' }, cookie });
+    pedir('POST', '/api/pedidos', { body: { items, direccion: 'Av. Test 123', ciudad: 'Lima', telefono: '999000111' }, cookie });
 
   // ── Preparación ───────────────────────────────────────────────────────────
   before(async () => {
@@ -162,7 +162,8 @@ describe('Flujo de negocio Lecco Store', { skip: !urlSegura }, () => {
       const res = await pedir('POST', '/api/pedidos', {
         body: {
           total: 1, // valores manipulados desde el frontend: deben ignorarse
-          items: [{ productoId: ids.oferta, cantidad: 3, precio: 0.01 }]
+          items: [{ productoId: ids.oferta, cantidad: 3, precio: 0.01 }],
+          direccion: 'Av. Test 123', ciudad: 'Lima', telefono: '999000111'
         }
       });
       assert.equal(res.status, 201);
@@ -188,7 +189,11 @@ describe('Flujo de negocio Lecco Store', { skip: !urlSegura }, () => {
       const porProducto = await crearPedido([{ productoId: ids.oferta, cantidad: 11 }]);
       assert.equal(porProducto.status, 400);
       assert.match(porProducto.data.error, /Máximo 10 unidades/);
-      const repartido = await crearPedido(Array.from({ length: 3 }, () => ({ productoId: ids.oferta, cantidad: 7 })));
+      const repartido = await crearPedido([
+        { productoId: ids.oferta, cantidad: 10 },
+        { productoId: ids.coleccion, cantidad: 10 },
+        { productoId: ids.ultima, cantidad: 1 }
+      ]);
       assert.equal(repartido.status, 400);
       assert.match(repartido.data.error, /Máximo 20 unidades/);
       assert.equal(await stockDe(ids.oferta), antes);
