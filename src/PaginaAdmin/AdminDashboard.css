@@ -391,6 +391,34 @@
 .estado-badge.vencido { background-color: #e7e5e4; color: #44403c; }
 .estado-badge.cancelado { background-color: #fee2e2; color: #991b1b; }
 
+.pedido-prueba-badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 2px 6px;
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: #0f766e;
+  background: #ccfbf1;
+}
+
+.pedido-prueba-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.75rem;
+  color: #334155;
+  white-space: nowrap;
+}
+
+.pedido-prueba-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 180px;
+  font-size: 12px;
+  line-height: 1.35;
+}
+
 .accion-badge {
   padding: 4px 10px;
   border-radius: 0;

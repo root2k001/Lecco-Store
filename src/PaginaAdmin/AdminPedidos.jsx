@@ -40,6 +40,7 @@ function AdminPedidos({ pedidos, onReload, estadoInicial = 'todos' }) {
   
   const [cancelandoId, setCancelandoId] = useState(null);
   const [motivoCancelacion, setMotivoCancelacion] = useState('');
+  const [confirmandoPruebaId, setConfirmandoPruebaId] = useState(null);
   const [guardando, setGuardando] = useState(false);
   const { addToast } = useToast();
 
@@ -100,6 +101,44 @@ function AdminPedidos({ pedidos, onReload, estadoInicial = 'todos' }) {
   const abortarCancelacion = () => {
     setCancelandoId(null);
     setMotivoCancelacion('');
+  };
+
+  // Si el backend anterior aún no envía la marca, el pedido se trata como real.
+  const esPedidoPrueba = (pedido) => pedido.esPrueba === true;
+  const estadoBloqueado = (pedido) => pedido.estado === 'entregado' && !esPedidoPrueba(pedido);
+
+  const marcarPrueba = async (id, esPrueba) => {
+    if (guardando) return;
+    setGuardando(true);
+    try {
+      const res = await fetch(`/api/pedidos/admin/prueba/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ esPrueba })
+      });
+      if (res.ok) {
+        setConfirmandoPruebaId(null);
+        onReload();
+      } else {
+        const data = await res.json().catch(() => null);
+        addToast(data?.error || 'No se pudo actualizar el pedido de prueba', 'error');
+      }
+    } catch (error) {
+      console.error(error);
+      addToast('No se pudo conectar con el servidor', 'error');
+    } finally {
+      setGuardando(false);
+    }
+  };
+
+  const handlePruebaChange = (pedido, marcado) => {
+    // Marcar un entregado desbloquea su estado: se pide confirmación.
+    if (marcado && pedido.estado === 'entregado') {
+      setConfirmandoPruebaId(pedido.id);
+      return;
+    }
+    marcarPrueba(pedido.id, marcado);
   };
 
   const csvHeaders = [
@@ -166,6 +205,7 @@ function AdminPedidos({ pedidos, onReload, estadoInicial = 'todos' }) {
               <th>Dirección</th>
               <th>Pago</th>
               <th>Estado</th>
+              <th>Prueba</th>
               <th>Acción</th>
             </tr>
           </thead>
@@ -216,6 +256,29 @@ function AdminPedidos({ pedidos, onReload, estadoInicial = 'todos' }) {
                   <td data-label="Pago"><CeldaPago pedido={pedido} /></td>
                   <td data-label="Estado">
                     <span className={`estado-badge ${pedido.estado}`}>{pedido.estado}</span>
+                    {esPedidoPrueba(pedido) && <span className="pedido-prueba-badge">Prueba</span>}
+                  </td>
+                  <td data-label="Pedido de prueba" onClick={e => e.stopPropagation()}>
+                    {confirmandoPruebaId === pedido.id ? (
+                      <div className="admin-cancel-box pedido-prueba-confirm">
+                        <span>Al marcarlo como prueba se podrá cambiar su estado.</span>
+                        <div style={{ display: 'flex', gap: '5px' }}>
+                          <button disabled={guardando} onClick={() => marcarPrueba(pedido.id, true)} style={{ padding: '2px 6px', fontSize: '11px', background: '#0f766e', color: 'white', border: 'none', borderRadius: '3px', cursor: 'pointer' }}>Confirmar</button>
+                          <button onClick={() => setConfirmandoPruebaId(null)} style={{ padding: '2px 6px', fontSize: '11px', background: '#94a3b8', color: 'white', border: 'none', borderRadius: '3px', cursor: 'pointer' }}>Volver</button>
+                        </div>
+                      </div>
+                    ) : (
+                      <label className="pedido-prueba-label">
+                        <input
+                          type="checkbox"
+                          aria-label={`Pedido de prueba #${pedido.id}`}
+                          checked={esPedidoPrueba(pedido)}
+                          disabled={guardando}
+                          onChange={(e) => handlePruebaChange(pedido, e.target.checked)}
+                        />
+                        Pedido de prueba
+                      </label>
+                    )}
                   </td>
                   <td data-label="Cambiar estado" onClick={e => e.stopPropagation()}>
                     {cancelandoId === pedido.id ? (
@@ -237,7 +300,8 @@ function AdminPedidos({ pedidos, onReload, estadoInicial = 'todos' }) {
                       <select
                         className="admin-select-sm"
                         aria-label={`Cambiar estado del pedido #${pedido.id}`}
-                        disabled={guardando}
+                        disabled={guardando || estadoBloqueado(pedido)}
+                        title={estadoBloqueado(pedido) ? 'Un pedido entregado solo cambia de estado si es de prueba.' : undefined}
                         value={pedido.estado}
                         onChange={(e) => handleSelectChange(pedido.id, e.target.value)}
                       >
@@ -254,7 +318,7 @@ function AdminPedidos({ pedidos, onReload, estadoInicial = 'todos' }) {
                 </tr>
                 {expandido === pedido.id && pedido.items && (
                   <tr key={`det-${pedido.id}`} className="pedido-detalle-row">
-                    <td colSpan="9">
+                    <td colSpan="10">
                       <div className="pedido-detalle">
                         <p className="pedido-detalle-titulo">Productos del pedido</p>
                         <div className="pedido-items-grid">
