@@ -40,3 +40,8 @@ export const actualizarEstadoPedidoSchema = z.object({
   }),
   motivo: z.string().trim().max(500, 'El motivo es demasiado largo.').optional().nullable().or(z.literal(''))
 });
+
+// Solo el panel de administración envía esta marca; el checkout público no la acepta.
+export const actualizarPruebaPedidoSchema = z.object({
+  esPrueba: z.boolean({ message: 'Indica si el pedido es de prueba.' })
+});
