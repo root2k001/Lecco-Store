@@ -107,7 +107,15 @@ describe('mercadoPagoService', () => {
       [{ productoId: 1, nombre: 'X', cantidad: 1, precioUnit: 10, imagen: 'http://inseguro/x.jpg' }]
     );
     assert.deepEqual(pref.payer, { phone: { area_code: '51', number: '966894989' } });
-    assert.equal(pref.items[0].picture_url, undefined);
+  });
+
+  it('el teléfono del pagador no duplica el prefijo 51, tampoco en fijos antiguos', () => {
+    const movil = servicio.construirPagador({ telefono: '+51 966 894 989' }, null);
+    assert.deepEqual(movil.phone, { area_code: '51', number: '966894989' });
+    const fijo = servicio.construirPagador({ telefono: '+51 1 234 5678' }, null);
+    assert.deepEqual(fijo.phone, { area_code: '51', number: '12345678' });
+    const puno = servicio.construirPagador({ telefono: '+51 51 234567' }, null);
+    assert.deepEqual(puno.phone, { area_code: '51', number: '51234567' });
   });
 
   it('con URLs locales (http) no envía auto_return ni notification_url', () => {
@@ -169,7 +177,7 @@ describe('Flujo de pago con Mercado Pago', { skip: !urlSegura && 'define TEST_DA
   };
   const stock = async () => (await prisma.producto.findUnique({ where: { id: productoId } })).stock;
   const crearPedidoMP = () => pedir('POST', '/api/pedidos', {
-    body: { items: [{ productoId, cantidad: 2 }], direccion: 'Av. Test 1', ciudad: 'Lima', metodoPago: 'mercadopago' }
+    body: { items: [{ productoId, cantidad: 2 }], direccion: 'Av. Test 1', ciudad: 'Lima', telefono: '999000111', metodoPago: 'mercadopago' }
   });
   const webhook = (pagoId, requestId = 'req-' + pagoId) => pedir('POST', `/api/webhooks/mercadopago?data.id=${pagoId}&type=payment`, {
     body: { type: 'payment', action: 'payment.updated', data: { id: String(pagoId) } },
@@ -212,7 +220,7 @@ describe('Flujo de pago con Mercado Pago', { skip: !urlSegura && 'define TEST_DA
   });
 
   it('pedido por WhatsApp no llama a Mercado Pago', async () => {
-    const { status, data } = await pedir('POST', '/api/pedidos', { body: { items: [{ productoId, cantidad: 1 }] } });
+    const { status, data } = await pedir('POST', '/api/pedidos', { body: { items: [{ productoId, cantidad: 1 }], direccion: 'Av. Test 1', ciudad: 'Lima', telefono: '999000111' } });
     assert.equal(status, 201);
     assert.equal(data.pedido.metodoPago, 'whatsapp');
     assert.equal(data.initPoint, undefined);

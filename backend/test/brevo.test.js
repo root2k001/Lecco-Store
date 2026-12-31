@@ -195,7 +195,7 @@ describe('Integración Brevo en la tienda', { skip: !urlSegura && 'define TEST_D
   it('una compra actualiza las estadísticas del cliente y envía "pedido_creado"', async () => {
     const { cookie } = await registrarYEntrar('compra@test.local');
     brevo.reset();
-    const res = await pedir('POST', '/api/pedidos', { body: { items: [{ productoId, cantidad: 2 }] }, cookie });
+    const res = await pedir('POST', '/api/pedidos', { body: { items: [{ productoId, cantidad: 2 }], direccion: 'Av. Test 123', ciudad: 'Lima', telefono: '999000111' }, cookie });
     assert.equal(res.status, 201);
 
     const contacto = await esperarLlamada(l => l.ruta === '/contacts' && l.body.email === 'compra@test.local');
@@ -213,7 +213,7 @@ describe('Integración Brevo en la tienda', { skip: !urlSegura && 'define TEST_D
   it('si Brevo está caído, el registro y la compra funcionan igual', async () => {
     brevo.caido = true;
     const { cookie } = await registrarYEntrar('caido@test.local', true);
-    const res = await pedir('POST', '/api/pedidos', { body: { items: [{ productoId, cantidad: 1 }] }, cookie });
+    const res = await pedir('POST', '/api/pedidos', { body: { items: [{ productoId, cantidad: 1 }], direccion: 'Av. Test 123', ciudad: 'Lima', telefono: '999000111' }, cookie });
     assert.equal(res.status, 201);
   });
 
