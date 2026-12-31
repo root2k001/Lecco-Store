@@ -11,4 +11,6 @@ overrides:
   qs: '>=6.16.1'
   ip-address: '>=10.7.4'
   semver@7: '>=7.8.6 <8'
-  minimatch@11: '>=11.0.10 <12'
+  minimatch@11: '>=11.0.25 <12'
+  # @sentry/bundler-plugins pide glob ^14, y 14.x sigue afectado. El parche está en 15.0.5.
+  glob: '>=15.0.5 <16'
