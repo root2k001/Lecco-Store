@@ -592,4 +592,46 @@ describe('Flujo de pago con Mercado Pago', { skip: !urlSegura && 'define TEST_DA
     assert.equal(pedido.mpPagoId, '9301');
     assert.ok(errores.some(e => e.includes('9302') && e.includes('9301')));
   });
+
+  it('si dos cobros aprobados llegan a la vez, se conserva el primero y el segundo avisa', async () => {
+    const pedidoCreado = await crearPedidoMPLocal();
+    const pedidoId = pedidoCreado.id;
+    // A cobra de menos y queda en revisión; B cubre el total. Si B leyó el pedido
+    // antes de que A escribiera, no debe pisar esa revisión.
+    mp.pagos['9401'] = { id: 9401, status: 'approved', external_reference: String(pedidoId), transaction_amount: 1, currency_id: 'PEN' };
+    mp.pagos['9402'] = { id: 9402, status: 'approved', external_reference: String(pedidoId), transaction_amount: 100, currency_id: 'PEN' };
+
+    const original = prisma.pedido.findUnique.bind(prisma.pedido);
+    let liberar;
+    const pausa = new Promise((resolve) => { liberar = resolve; });
+    let lecturas = 0;
+    prisma.pedido.findUnique = async (args) => {
+      const pedido = await original(args);
+      lecturas += 1;
+      if (lecturas === 1) await pausa;
+      return pedido;
+    };
+
+    const errores = [];
+    const errorOriginal = console.error;
+    console.error = (...args) => { errores.push(args.join(' ')); };
+    try {
+      const segundo = webhook(9402);
+      const inicio = Date.now();
+      while (lecturas < 1 && Date.now() - inicio < 2000) await new Promise(r => setTimeout(r, 10));
+      assert.equal(lecturas, 1);
+      assert.equal((await webhook(9401)).status, 200);
+      liberar();
+      assert.equal((await segundo).status, 200);
+    } finally {
+      prisma.pedido.findUnique = original;
+      console.error = errorOriginal;
+    }
+
+    const pedido = await prisma.pedido.findUnique({ where: { id: pedidoId } });
+    assert.equal(pedido.estado, 'pendiente');
+    assert.equal(pedido.estadoPago, 'revision');
+    assert.equal(pedido.mpPagoId, '9401');
+    assert.ok(errores.some(e => e.includes('9402') && e.includes('9401')));
+  });
 });

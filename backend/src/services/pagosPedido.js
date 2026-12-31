@@ -17,8 +17,8 @@ const resultadoDe = (pedidoId, pedido) => ({
  * Sincroniza un pago de Mercado Pago con su pedido. Idempotente: se puede
  * llamar desde el webhook y desde la página de retorno sin efectos duplicados.
  * El estado SIEMPRE se lee de la API de MP (nunca de lo que envía el cliente).
- * Las escrituras se condicionan al estado leído: si el pedido se canceló, venció
- * o ya tenía otro pago, se relee y se aplica la misma regla.
+ * Las escrituras se condicionan al estado de pago y al estado del pedido leídos:
+ * si el pedido se canceló, venció o ya tenía otro cobro, se relee y se aplica la misma regla.
  * @returns {Promise<{ pedidoId: number, estadoPago: string, estado: string } | null>}
  */
 export const sincronizarPagoMercadoPago = async (pagoId) => {
@@ -89,11 +89,11 @@ const aplicarPagoAlPedido = async (pago, pedidoId, intento = 0) => {
   };
 
   if (estadoPago === 'aprobado' && pedido.estadoPago !== 'aprobado') {
-    // Primera aprobación: condicionada al pago y al estado leídos. Si el webhook y
-    // la página de retorno llegan a la vez, solo uno confirma el pedido por correo.
-    // Si entretanto se canceló o venció, no se reactiva: se relee y queda en revisión.
+    // Primera aprobación: condicionada al estado de pago y al estado del pedido leídos.
+    // Si el webhook y la página de retorno llegan a la vez, solo uno confirma por correo.
+    // Si entretanto otro cobro dejó el pedido en revisión, o se canceló o venció, se relee.
     const { count } = await prisma.pedido.updateMany({
-      where: { id: pedidoId, estadoPago: { not: 'aprobado' }, estado: pedido.estado },
+      where: { id: pedidoId, estadoPago: pedido.estadoPago, estado: pedido.estado },
       data
     });
     if (count === 1) enviarConfirmacionPedido(pedidoId, { pagado: true });
