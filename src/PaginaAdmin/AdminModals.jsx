@@ -5,7 +5,33 @@ import { useModalAccesible } from '../lib/useModalAccesible';
  * Modal reutilizable para Crear / Editar un producto
  * Con zona de Drag & Drop para subir imágenes a Cloudinary
  */
-function ProductoModal({ producto, onClose, onSave }) {
+function cuerpoProducto(form, { esEdicion, stockInicial }) {
+  const cuerpo = {
+    nombre: form.nombre.trim(),
+    precio: parseFloat(form.precio),
+    genero: form.genero,
+    color: form.color.trim() || null,
+    descripcion: form.descripcion.trim(),
+    imagen: form.imagen.trim() || null,
+    imagenesAdicionales: form.imagenesAdicionales,
+    videos: form.videos,
+    coleccion: form.coleccion,
+    sale: form.sale,
+    nuevosingresos: Boolean(form.nuevosingresos),
+  };
+  const stockNuevo = parseInt(form.stock, 10);
+  // Al editar, el stock solo viaja si el admin lo cambió. Así una venta
+  // reciente no se pisa al guardar el nombre u otro campo.
+  if (!esEdicion) {
+    cuerpo.stock = stockNuevo;
+  } else if (stockNuevo !== Number(stockInicial)) {
+    cuerpo.stock = stockNuevo;
+    cuerpo.stockEsperado = Number(stockInicial);
+  }
+  return cuerpo;
+}
+
+function ProductoModal({ producto, onClose, onSave, onConflictoStock }) {
   const esEdicion = !!producto;
 
   const [form, setForm] = useState({
@@ -29,6 +55,7 @@ function ProductoModal({ producto, onClose, onSave }) {
 
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState('');
+  const stockInicial = producto?.stock ?? 0;
 
   // Estados para el upload de imagen
   const [subiendo, setSubiendo] = useState(false);
@@ -179,28 +206,15 @@ function ProductoModal({ producto, onClose, onSave }) {
           'Content-Type': 'application/json',
 
         },
-        body: JSON.stringify({
-          nombre: form.nombre.trim(),
-          precio: parseFloat(form.precio),
-          stock: parseInt(form.stock),
-          genero: form.genero,
-          color: form.color.trim() || null,
-          descripcion: form.descripcion.trim(),
-          imagen: form.imagen.trim() || null,
-          imagenesAdicionales: form.imagenesAdicionales,
-          videos: form.videos,
-
-          coleccion: form.coleccion,
-          sale: form.sale,
-          nuevosingresos: Boolean(form.nuevosingresos),
-
-
-        })
+        body: JSON.stringify(cuerpoProducto(form, { esEdicion, stockInicial }))
       });
 
       if (!res.ok) {
         const data = await res.json();
-        throw new Error(data.error || 'Error al guardar');
+        if (res.status === 409) onConflictoStock?.();
+        throw new Error(data.error || (res.status === 409
+          ? 'El stock cambió mientras editabas. Recarga el producto e inténtalo de nuevo.'
+          : 'Error al guardar'));
       }
 
       const data = await res.json();

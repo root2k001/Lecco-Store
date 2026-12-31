@@ -142,6 +142,6 @@ describe('Productos: stock rápido', () => {
         const opciones = opcionesDe('/api/productos/3', 'PUT');
         expect(opciones.credentials).toBe('include');
         expect(opciones.headers).toEqual({ 'Content-Type': 'application/json' });
-        expect(JSON.parse(opciones.body)).toEqual({ stock: 4 });
+        expect(JSON.parse(opciones.body)).toEqual({ stock: 4, stockEsperado: 10 });
     });
 });
