@@ -42,6 +42,9 @@ describe('Panel: pedidos', () => {
         expect(enlaceWhatsAppCliente(pedido(8, 'pendiente', { telefono: '+51 900 000 000' }))).toContain('wa.me/51900000000');
         expect(enlaceWhatsAppCliente(pedido(8, 'pendiente', { telefono: '123' }))).toBeNull();
         expect(enlaceWhatsAppCliente(pedido(8, 'pendiente', { telefono: null }))).toBeNull();
+        expect(enlaceWhatsAppCliente(pedido(8, 'pendiente', { telefono: '12345678' }))).toBeNull();
+        expect(enlaceWhatsAppCliente(pedido(8, 'pendiente', { telefono: '+51 1 234 5678' }))).toBeNull();
+        expect(enlaceWhatsAppCliente(pedido(8, 'pendiente', { telefono: '+51 51 234567' }))).toBeNull();
     });
 
     it('un pedido vencido invita a retomarlo, avisa si cambió el precio y no vuelve a pendiente', () => {

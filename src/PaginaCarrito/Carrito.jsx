@@ -10,6 +10,8 @@ import AuthModal from '../Compartidos/AuthModal/AuthModal'
 import { obtenerCampanaOrigen } from '../utils/campanaOrigen.js'
 import { WHATSAPP_NUMERO } from '../lib/sitio.js'
 import { useToast } from '../context/ToastContext'
+import { MENSAJE_TELEFONO, normalizarTelefonoPeru } from '../lib/telefonoPeru.js'
+import { carritoSuperaLimites, mensajeTopeCantidad } from '../lib/limitesPedido.js'
 
 function Carrito() {
     const { carrito, eliminarDelCarrito, incrementarCantidad, decrementarCantidad, vaciarCarrito } = useCarrito()
@@ -30,6 +32,7 @@ function Carrito() {
         codigoPostal: '',
         telefono: ''
     })
+    const [erroresEnvio, setErroresEnvio] = useState({})
 
     // Método de pago: 'whatsapp' (coordinar por chat) o 'mercadopago' (pago en línea)
     const [metodoPago, setMetodoPago] = useState('whatsapp')
@@ -102,9 +105,25 @@ function Carrito() {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [codigoCupon, subtotal, cantidadTotal])
 
+    const avisoLimites = carritoSuperaLimites(carrito)
+
     const handleProcederPago = () => {
+        if (avisoLimites) {
+            addToast(avisoLimites, 'error')
+            return
+        }
         // Opción A: cualquier visitante puede proceder al pago sin registrarse
         setMostrarEnvio(true)
+    }
+
+    const validarEnvio = () => {
+        const errores = {}
+        if (!envioDatos.direccion.trim()) errores.direccion = 'Escribe la dirección de entrega.'
+        if (!envioDatos.ciudad.trim()) errores.ciudad = 'Escribe la ciudad o distrito de entrega.'
+        if (!envioDatos.codigoPostal.trim()) errores.codigoPostal = 'Escribe el código postal.'
+        if (!normalizarTelefonoPeru(envioDatos.telefono)) errores.telefono = MENSAJE_TELEFONO
+        setErroresEnvio(errores)
+        return Object.keys(errores).length === 0
     }
 
     // Número de WhatsApp: configurable vía NEXT_PUBLIC_WHATSAPP_NUMERO (lib/sitio.js)
@@ -120,10 +139,10 @@ function Carrito() {
             ` Pedido #${numeroPedido}`,
             ``,
             `*Datos de Entrega:*`,
-            ` Dirección: ${envioDatos.direccion}`,
-            ` Ciudad: ${envioDatos.ciudad}`,
+            ` Dirección: ${envioDatos.direccion.trim()}`,
+            ` Ciudad: ${envioDatos.ciudad.trim()}`,
             ` C.P.: ${envioDatos.codigoPostal}`,
-            ` Teléfono: ${envioDatos.telefono}`,
+            ` Teléfono: ${normalizarTelefonoPeru(envioDatos.telefono) || envioDatos.telefono.trim()}`,
             ``,
             ` *Productos:*`,
             lineasProductos,
@@ -137,6 +156,12 @@ function Carrito() {
 
     const procesarPedido = async (e) => {
         if (e) e.preventDefault();
+
+        if (avisoLimites) {
+            addToast(avisoLimites, 'error')
+            return
+        }
+        if (!validarEnvio()) return
 
         try {
             setProcesando(true)
@@ -159,10 +184,10 @@ function Carrito() {
                 body: JSON.stringify({
                     items: items,
                     cupon: cupon?.codigo,
-                    direccion: envioDatos.direccion,
-                    ciudad: envioDatos.ciudad,
+                    direccion: envioDatos.direccion.trim(),
+                    ciudad: envioDatos.ciudad.trim(),
                     codigoPostal: envioDatos.codigoPostal,
-                    telefono: envioDatos.telefono,
+                    telefono: normalizarTelefonoPeru(envioDatos.telefono),
                     // Campaña de la que vino el cliente (utm_campaign), si la hay
                     origenCampana: obtenerCampanaOrigen(),
                     metodoPago
@@ -216,7 +241,7 @@ function Carrito() {
 
                     <h2>¡Gracias por tu confianza!</h2>
                     <p>Tu pedido ha sido registrado exitosamente y será enviado a:</p>
-                    <p><strong>{envioDatos.direccion}, {envioDatos.ciudad}</strong></p>
+                    <p><strong>{envioDatos.direccion.trim()}, {envioDatos.ciudad.trim()}</strong></p>
                     <p>Se concretará la compra por WhatsApp en un momento.</p>
                     {enlaceWhatsApp && (
                         <p>
@@ -282,9 +307,9 @@ function Carrito() {
                                         <button
                                             className="btn-cantidad"
                                             onClick={() => incrementarCantidad(item.id)}
-                                            disabled={item.quantity >= (item.stock !== undefined ? item.stock : Infinity)}
-                                            title={item.quantity >= (item.stock !== undefined ? item.stock : Infinity) ? "Límite de stock alcanzado" : "Aumentar cantidad"}
-                                            style={item.quantity >= (item.stock !== undefined ? item.stock : Infinity) ? { opacity: 0.5, cursor: 'not-allowed' } : {}}
+                                            disabled={Boolean(mensajeTopeCantidad(item, carrito))}
+                                            title={mensajeTopeCantidad(item, carrito) || 'Aumentar cantidad'}
+                                            style={mensajeTopeCantidad(item, carrito) ? { opacity: 0.5, cursor: 'not-allowed' } : {}}
                                         >
                                             +
                                         </button>
@@ -342,6 +367,7 @@ function Carrito() {
 
                         {!mostrarEnvio ? (
                             <>
+                                {avisoLimites && <p className="envio-error" role="alert">{avisoLimites}</p>}
                                 <button
                                     className="btn-checkout"
                                     onClick={handleProcederPago}
@@ -353,26 +379,35 @@ function Carrito() {
                                 </Link>
                             </>
                         ) : (
-                            <form className="envio-form" onSubmit={procesarPedido}>
+                            <form className="envio-form" onSubmit={procesarPedido} noValidate>
                                 <h3>Datos de Envío</h3>
+                                {avisoLimites && <p className="envio-error" role="alert">{avisoLimites}</p>}
                                 <input
                                     required type="text" placeholder="Dirección completa"
                                     value={envioDatos.direccion} onChange={e => setEnvioDatos({ ...envioDatos, direccion: e.target.value })}
+                                    aria-invalid={Boolean(erroresEnvio.direccion)}
                                 />
+                                {erroresEnvio.direccion && <p className="envio-error" role="alert">{erroresEnvio.direccion}</p>}
                                 <input
                                     required type="text" placeholder="Ciudad"
                                     value={envioDatos.ciudad} onChange={e => setEnvioDatos({ ...envioDatos, ciudad: e.target.value })}
+                                    aria-invalid={Boolean(erroresEnvio.ciudad)}
                                 />
+                                {erroresEnvio.ciudad && <p className="envio-error" role="alert">{erroresEnvio.ciudad}</p>}
                                 <div className="envio-row">
                                     <input
                                         required type="text" placeholder="C.P."
                                         value={envioDatos.codigoPostal} onChange={e => setEnvioDatos({ ...envioDatos, codigoPostal: e.target.value })}
+                                        aria-invalid={Boolean(erroresEnvio.codigoPostal)}
                                     />
                                     <input
                                         required type="text" placeholder="Teléfono"
                                         value={envioDatos.telefono} onChange={e => setEnvioDatos({ ...envioDatos, telefono: e.target.value })}
+                                        aria-invalid={Boolean(erroresEnvio.telefono)}
                                     />
                                 </div>
+                                {erroresEnvio.codigoPostal && <p className="envio-error" role="alert">{erroresEnvio.codigoPostal}</p>}
+                                {erroresEnvio.telefono && <p className="envio-error" role="alert">{erroresEnvio.telefono}</p>}
                                 <fieldset className="metodo-pago">
                                     <legend>Método de pago</legend>
                                     <label className={`metodo-pago-opcion ${metodoPago === 'whatsapp' ? 'activo' : ''}`}>
