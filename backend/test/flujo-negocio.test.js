@@ -364,6 +364,76 @@ describe('Flujo de negocio Lecco Store', { skip: !urlSegura }, () => {
       assert.ok(hist.data.some(h => h.accion === 'Actualización de Stock' && h.detalle.includes('de 4 a 9')));
     });
 
+    it('editar solo el nombre después de una venta conserva el stock actual', async () => {
+      const creado = await pedir('POST', '/api/productos', {
+        body: { nombre: 'Gafa Stock Nombre', precio: 40, genero: 'unisex', stock: 10 },
+        cookie: cookieAdmin
+      });
+      assert.equal(creado.status, 201);
+      const id = creado.data.id;
+      await prisma.producto.update({ where: { id }, data: { stock: { decrement: 3 } } });
+      assert.equal(await stockDe(id), 7);
+
+      const res = await pedir('PUT', `/api/productos/${id}`, {
+        body: { nombre: 'Gafa Stock Nombre Editada' },
+        cookie: cookieAdmin
+      });
+      assert.equal(res.status, 200);
+      assert.equal(res.data.nombre, 'Gafa Stock Nombre Editada');
+      assert.equal(await stockDe(id), 7);
+    });
+
+    it('una pestaña antigua que reenvía el stock sin stockEsperado sigue el comportamiento anterior', async () => {
+      const creado = await pedir('POST', '/api/productos', {
+        body: { nombre: 'Gafa Stock Pisado', precio: 40, genero: 'unisex', stock: 10 },
+        cookie: cookieAdmin
+      });
+      const id = creado.data.id;
+      await prisma.producto.update({ where: { id }, data: { stock: { decrement: 3 } } });
+      assert.equal(await stockDe(id), 7);
+
+      // Carga útil actual del panel: siempre incluye el stock que se abrió en el formulario
+      const res = await pedir('PUT', `/api/productos/${id}`, {
+        body: { nombre: 'Gafa Stock Pisado', stock: 10 },
+        cookie: cookieAdmin
+      });
+      assert.equal(res.status, 200);
+      assert.equal(await stockDe(id), 10);
+    });
+
+    it('cambiar el stock con el valor esperado desactualizado responde 409 y no pisa la venta', async () => {
+      const creado = await pedir('POST', '/api/productos', {
+        body: { nombre: 'Gafa Stock Conflicto', precio: 40, genero: 'unisex', stock: 10 },
+        cookie: cookieAdmin
+      });
+      const id = creado.data.id;
+      await prisma.producto.update({ where: { id }, data: { stock: { decrement: 3 } } });
+      assert.equal(await stockDe(id), 7);
+
+      const res = await pedir('PUT', `/api/productos/${id}`, {
+        body: { stock: 12, stockEsperado: 10 },
+        cookie: cookieAdmin
+      });
+      assert.equal(res.status, 409);
+      assert.match(res.data.error, /stock cambió/i);
+      assert.match(res.data.error, /recarga/i);
+      assert.equal(await stockDe(id), 7);
+    });
+
+    it('cambiar el stock solo se aplica si nadie lo modificó desde que se abrió el formulario', async () => {
+      const creado = await pedir('POST', '/api/productos', {
+        body: { nombre: 'Gafa Stock Esperado', precio: 40, genero: 'unisex', stock: 8 },
+        cookie: cookieAdmin
+      });
+      const id = creado.data.id;
+      const res = await pedir('PUT', `/api/productos/${id}`, {
+        body: { stock: 5, stockEsperado: 8 },
+        cookie: cookieAdmin
+      });
+      assert.equal(res.status, 200);
+      assert.equal(await stockDe(id), 5);
+    });
+
     it('no se puede borrar un producto que ya se vendió (protege el historial de ventas)', async () => {
       const res = await pedir('DELETE', `/api/productos/${ids.oferta}`, { cookie: cookieAdmin });
       assert.equal(res.status, 400);

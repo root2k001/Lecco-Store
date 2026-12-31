@@ -28,6 +28,7 @@ export const actualizarProductoSchema = z.object({
   nombre: z.string().trim().min(2, 'El nombre debe tener al menos 2 caracteres.').max(150).optional(),
   precio: z.number().positive('El precio debe ser un número positivo.').optional(),
   stock: z.number().int('El stock debe ser un número entero.').min(0, 'El stock no puede ser negativo.').optional(),
+  stockEsperado: z.number().int('El stock esperado debe ser un número entero.').min(0, 'El stock esperado no puede ser negativo.').optional(),
   genero: z.string().trim().max(50).optional().nullable().or(z.literal('')),
   color: z.string().trim().max(50).optional().nullable().or(z.literal('')),
   descripcion: z.string().trim().max(2000).optional().nullable().or(z.literal('')),

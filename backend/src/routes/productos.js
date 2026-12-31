@@ -185,7 +185,7 @@ router.put('/:id', verifyToken, verifyAdmin, async (req, res) => {
   if (!validacion.success) {
     return res.status(400).json({ error: validacion.error.issues[0]?.message || 'Datos de actualización inválidos' });
   }
-  const { nombre, precio, imagen, genero, color, stock, descripcion, imagenesAdicionales, videos, coleccion, sale, nuevosingresos } = validacion.data;
+  const { nombre, precio, imagen, genero, color, stock, stockEsperado, descripcion, imagenesAdicionales, videos, coleccion, sale, nuevosingresos } = validacion.data;
   const data = {};
   if (nombre !== undefined) data.nombre = nombre;
   if (precio !== undefined) data.precio = precio;
@@ -212,7 +212,26 @@ router.put('/:id', verifyToken, verifyAdmin, async (req, res) => {
 
     // Cambio y registro en el historial juntos: o se guardan ambos o ninguno
     const productoActualizado = await prisma.$transaction(async (tx) => {
-      const actualizado = await tx.producto.update({ where: { id }, data });
+      let actualizado;
+      // El panel nuevo envía el stock que había al abrir el formulario. Si alguien
+      // lo cambió (una venta), no se pisa: 409 para que el admin recargue.
+      // Sin stockEsperado se mantiene el comportamiento anterior (pestañas viejas).
+      if (data.stock !== undefined && stockEsperado !== undefined) {
+        const { count } = await tx.producto.updateMany({
+          where: { id, stock: stockEsperado },
+          data
+        });
+        if (count === 0) {
+          const sigue = await tx.producto.findUnique({ where: { id }, select: { id: true } });
+          const error = new Error(sigue
+            ? 'CONFLICTO:El stock cambió mientras editabas. Recarga el producto e inténtalo de nuevo.'
+            : 'NO_ENCONTRADO');
+          throw error;
+        }
+        actualizado = await tx.producto.findUnique({ where: { id } });
+      } else {
+        actualizado = await tx.producto.update({ where: { id }, data });
+      }
       const cambioStock = data.stock !== undefined && data.stock !== productoPrevio.stock;
       await tx.historialCambios.create({
         data: {
@@ -228,6 +247,12 @@ router.put('/:id', verifyToken, verifyAdmin, async (req, res) => {
 
     res.json(productoActualizado);
   } catch (error) {
+    if (error.message === 'NO_ENCONTRADO') {
+      return res.status(404).json({ error: 'Producto no encontrado' });
+    }
+    if (error.message?.startsWith('CONFLICTO:')) {
+      return res.status(409).json({ error: error.message.replace('CONFLICTO:', '') });
+    }
     console.error(error);
     res.status(500).json({ error: 'Error al actualizar el producto' });
   }
