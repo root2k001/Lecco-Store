@@ -66,6 +66,29 @@ describe('Panel: pedidos', () => {
         fireEvent.change(lista, { target: { value: 'procesando' } });
         expect(globalThis.fetch).toHaveBeenCalledTimes(1);
     });
+
+    it('un entregado real queda bloqueado; si falta la marca se trata como real', () => {
+        render(<ToastProvider><AdminPedidos pedidos={[pedido(9, 'entregado')]} onReload={vi.fn()} /></ToastProvider>);
+        expect(screen.getByLabelText('Cambiar estado del pedido #9')).toBeDisabled();
+        expect(screen.getByLabelText('Pedido de prueba #9')).not.toBeChecked();
+    });
+
+    it('un entregado de prueba sí puede cambiar de estado', () => {
+        render(<ToastProvider><AdminPedidos pedidos={[pedido(10, 'entregado', { esPrueba: true })]} onReload={vi.fn()} /></ToastProvider>);
+        expect(screen.getByLabelText('Cambiar estado del pedido #10')).not.toBeDisabled();
+        expect(screen.getByLabelText('Pedido de prueba #10')).toBeChecked();
+        expect(document.querySelector('.pedido-prueba-badge')).toHaveTextContent('Prueba');
+    });
+
+    it('marcar un entregado como prueba pide confirmación y no llama al servidor al volver', () => {
+        globalThis.fetch = vi.fn(() => Promise.resolve({ ok: true, json: () => Promise.resolve({}) }));
+        render(<ToastProvider><AdminPedidos pedidos={[pedido(11, 'entregado')]} onReload={vi.fn()} /></ToastProvider>);
+        fireEvent.click(screen.getByLabelText('Pedido de prueba #11'));
+        expect(screen.getByText('Al marcarlo como prueba se podrá cambiar su estado.')).toBeInTheDocument();
+        fireEvent.click(screen.getByText('Volver'));
+        expect(globalThis.fetch).not.toHaveBeenCalled();
+        expect(screen.getByLabelText('Cambiar estado del pedido #11')).toBeDisabled();
+    });
 });
 
 describe('Panel: productos', () => {

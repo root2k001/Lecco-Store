@@ -2,7 +2,7 @@ import { Router } from 'express';
 import pkg from '@prisma/client';
 import prisma from '../prisma.js';
 import { verifyToken, verifyAdmin, optionalToken } from '../middlewares/authMiddleware.js';
-import { crearPedidoSchema, actualizarEstadoPedidoSchema, confirmarPagoSchema } from '../validators/pedidos.js';
+import { crearPedidoSchema, actualizarEstadoPedidoSchema, actualizarPruebaPedidoSchema, confirmarPagoSchema } from '../validators/pedidos.js';
 import { mercadoPagoHabilitado, crearPreferencia } from '../services/mercadoPagoService.js';
 import { sincronizarPagoMercadoPago } from '../services/pagosPedido.js';
 import { parseId } from '../validators/params.js';
@@ -307,6 +307,11 @@ router.put('/admin/estado/:id', verifyToken, verifyAdmin, async (req, res) => {
     // Mismo estado (doble clic): nada que cambiar, sin repetir historial ni correo
     if (pedidoPrevio.estado === estado) return res.json(pedidoPrevio);
 
+    // Un pedido real ya entregado no cambia de estado. Los de prueba sí, para poder corregirlos.
+    if (pedidoPrevio.estado === 'entregado' && pedidoPrevio.esPrueba !== true) {
+      return res.status(400).json({ error: 'No se puede cambiar el estado de un pedido entregado. Solo un pedido de prueba puede modificarse después de entregado.' });
+    }
+
     // Como "pendiente" volvería a vencer en la siguiente revisión: se retoma ya confirmado
     if (pedidoPrevio.estado === 'vencido' && estado === 'pendiente') {
       return res.status(400).json({ error: 'Cuando el cliente confirme, pasa el pedido vencido a "Procesando".' });
@@ -314,8 +319,11 @@ router.put('/admin/estado/:id', verifyToken, verifyAdmin, async (req, res) => {
 
     // Ejecutar los cambios de stock y estado atómicamente
     await prisma.$transaction(async (tx) => {
-      // Condicionado al estado leído: si el pedido venció o cambió a la vez, no se toca el stock dos veces
-      const { count: cambiado } = await tx.pedido.updateMany({ where: { id, estado: pedidoPrevio.estado }, data: { estado } });
+      // Condicionado al estado leído: si el pedido venció o cambió a la vez, no se toca el stock dos veces.
+      // Si estaba entregado, también exige que siga marcado como prueba (otra petición pudo quitar la marca).
+      const condicion = { id, estado: pedidoPrevio.estado };
+      if (pedidoPrevio.estado === 'entregado') condicion.esPrueba = true;
+      const { count: cambiado } = await tx.pedido.updateMany({ where: condicion, data: { estado } });
       if (cambiado === 0) {
         throw new Error('VALIDATION:El pedido cambió mientras lo editabas. Actualiza la página e inténtalo de nuevo.');
       }
@@ -390,6 +398,62 @@ router.put('/admin/estado/:id', verifyToken, verifyAdmin, async (req, res) => {
       return res.status(400).json({ error: error.message.replace('VALIDATION:', '') });
     }
     res.status(500).json({ error: 'Hubo un error al actualizar el estado del pedido' });
+  }
+});
+
+// Marcar o desmarcar un pedido de prueba. Un entregado real puede marcarse: así se desbloquea su estado.
+router.put('/admin/prueba/:id', verifyToken, verifyAdmin, async (req, res) => {
+  const id = parseId(req.params.id);
+  if (!id) {
+    return res.status(400).json({ error: 'ID de pedido inválido' });
+  }
+  const validacion = actualizarPruebaPedidoSchema.safeParse(req.body);
+  if (!validacion.success) {
+    return res.status(400).json({ error: validacion.error.issues[0]?.message || 'Datos de pedido de prueba no válidos' });
+  }
+  const { esPrueba } = validacion.data;
+
+  try {
+    const pedidoPrevio = await prisma.pedido.findUnique({
+      where: { id },
+      include: {
+        usuario: { select: { nombre: true, email: true } },
+        items: { include: { producto: { select: { nombre: true, precio: true } } } }
+      }
+    });
+
+    if (!pedidoPrevio) {
+      return res.status(404).json({ error: 'Pedido no encontrado' });
+    }
+
+    if (pedidoPrevio.esPrueba === esPrueba) return res.json(pedidoPrevio);
+
+    await prisma.$transaction(async (tx) => {
+      const { count } = await tx.pedido.updateMany({
+        where: { id, esPrueba: pedidoPrevio.esPrueba },
+        data: { esPrueba }
+      });
+      if (count === 0) {
+        throw new Error('VALIDATION:El pedido cambió mientras lo editabas. Actualiza la página e inténtalo de nuevo.');
+      }
+
+      const marca = esPrueba ? 'marcado como pedido de prueba' : 'desmarcado como pedido de prueba';
+      await tx.historialCambios.create({
+        data: {
+          adminId: req.usuario.id,
+          accion: 'Pedido de Prueba',
+          detalle: `Pedido #${id} ${marca}.`
+        }
+      });
+    });
+
+    res.json({ ...pedidoPrevio, esPrueba });
+  } catch (error) {
+    console.error('Error actualizando la marca de pedido de prueba:', error);
+    if (error.message?.startsWith('VALIDATION:')) {
+      return res.status(400).json({ error: error.message.replace('VALIDATION:', '') });
+    }
+    res.status(500).json({ error: 'Hubo un error al actualizar el pedido de prueba' });
   }
 });
 

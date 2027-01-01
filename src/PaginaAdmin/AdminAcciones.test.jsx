@@ -112,6 +112,20 @@ describe('Pedidos: cambiar estado', () => {
         expect(JSON.parse(opciones.body)).toEqual({ estado: 'enviado', motivo: null });
     });
 
+    it('confirmar un entregado como prueba envía la sesión al endpoint de admin', async () => {
+        globalThis.fetch = vi.fn(() => json({}));
+        const onReload = vi.fn();
+        const entregado = { ...pedido, id: 12, estado: 'entregado' };
+        conProviders(<AdminPedidos pedidos={[entregado]} onReload={onReload} />);
+        fireEvent.click(screen.getByLabelText('Pedido de prueba #12'));
+        fireEvent.click(screen.getByText('Confirmar'));
+
+        await waitFor(() => expect(onReload).toHaveBeenCalled());
+        const opciones = opcionesDe('/api/pedidos/admin/prueba/12', 'PUT');
+        expect(opciones.credentials).toBe('include');
+        expect(JSON.parse(opciones.body)).toEqual({ esPrueba: true });
+    });
+
     it('error del servidor → aviso en pantalla; cancelar sin motivo → aviso, sin petición', async () => {
         globalThis.fetch = vi.fn(() => json({}, false, 500));
         conProviders(<AdminPedidos pedidos={[pedido]} onReload={vi.fn()} />);

@@ -82,6 +82,8 @@ model Pedido {
   mpDetalleEstado String? // status_detail del último pago (p. ej. cc_rejected_high_risk)
   cuponCodigo     String? // cupón aplicado (copia del código: el cupón puede borrarse después)
   descuento       Decimal @default(0) @db.Decimal(10, 2) // ya restado de total
+  // Solo un admin la cambia. Un pedido entregado real no puede cambiar de estado.
+  esPrueba        Boolean @default(false)
 
   @@index([usuarioId, creadoEn]) // /mis-pedidos
   @@index([creadoEn])            // listado admin y pedidos de hoy
