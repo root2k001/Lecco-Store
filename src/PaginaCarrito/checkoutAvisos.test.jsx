@@ -52,6 +52,24 @@ describe('Checkout por WhatsApp', () => {
         expect(window.scrollTo).toHaveBeenCalledWith(0, 0);
     });
 
+    it('muestra mensajes en español si faltan datos o el teléfono no es peruano', async () => {
+        globalThis.fetch = vi.fn((url) => url === '/api/pedidos/metodos-pago'
+            ? json({ whatsapp: true, mercadopago: false })
+            : json({ error: 'no debería llamarse' }, false, 500));
+        renderConProviders(<Carrito />);
+        fireEvent.click(await screen.findByText('Proceder al Pago'));
+        fireEvent.change(screen.getByPlaceholderText('Dirección completa'), { target: { value: '   ' } });
+        fireEvent.change(screen.getByPlaceholderText('Ciudad'), { target: { value: '  ' } });
+        fireEvent.change(screen.getByPlaceholderText('C.P.'), { target: { value: '15001' } });
+        fireEvent.change(screen.getByPlaceholderText('Teléfono'), { target: { value: 'abcdefghi' } });
+        fireEvent.click(screen.getByText('Confirmar por WhatsApp'));
+
+        expect(await screen.findByText('Escribe la dirección de entrega.')).toBeInTheDocument();
+        expect(screen.getByText('Escribe la ciudad o distrito de entrega.')).toBeInTheDocument();
+        expect(screen.getByText(/celular de 9 dígitos o un fijo/)).toBeInTheDocument();
+        expect(globalThis.fetch.mock.calls.some(([url]) => url === '/api/pedidos')).toBe(false);
+    });
+
     it('si el servidor rechaza el pedido muestra un aviso y conserva el carrito', async () => {
         globalThis.fetch = vi.fn((url) => url === '/api/pedidos'
             ? json({ error: 'Stock insuficiente para Gafa Playa' }, false, 400)

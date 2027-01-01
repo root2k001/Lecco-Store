@@ -340,6 +340,13 @@
     outline: none;
 }
 
+.envio-error {
+    color: #b91c1c;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.75rem;
+    margin: -6px 0 0;
+}
+
 .envio-row {
     display: flex;
     gap: 12px;

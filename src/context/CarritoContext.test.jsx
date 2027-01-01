@@ -7,6 +7,7 @@ import { FavoritosProvider, useFavoritos } from './FavoritosContext';
 // Reglas de negocio del carrito: nunca superar el stock, cantidad mínima 1 y persistencia local.
 const gafa = { id: 1, name: 'Gafa Negra', price: 120, stock: 2 };
 const agotada = { id: 2, name: 'Gafa Agotada', price: 90, stock: 0 };
+const gafaStockAlto = { id: 3, name: 'Gafa Stock Alto', price: 80, stock: 30 };
 
 const Carrito = () => {
     const { carrito, agregarAlCarrito, eliminarDelCarrito, incrementarCantidad, decrementarCantidad, vaciarCarrito } = useCarrito();
@@ -15,6 +16,8 @@ const Carrito = () => {
         <div>
             <button onClick={() => agregarAlCarrito(gafa)}>agregar</button>
             <button onClick={() => agregarAlCarrito(agotada)}>agregar-agotada</button>
+            <button onClick={() => agregarAlCarrito(gafaStockAlto)}>agregar-alto</button>
+            <button onClick={() => incrementarCantidad(gafaStockAlto.id)}>mas-alto</button>
             <button onClick={() => incrementarCantidad(gafa.id)}>mas</button>
             <button onClick={() => decrementarCantidad(gafa.id)}>menos</button>
             <button onClick={() => eliminarDelCarrito(gafa.id)}>eliminar</button>
@@ -88,6 +91,16 @@ describe('Flujo del carrito', () => {
         click('agregar');
         click('vaciar');
         expect(screen.queryByTestId('item-1')).not.toBeInTheDocument();
+    });
+
+    it('no deja pasar de 10 unidades por producto aunque haya stock', () => {
+        renderCarrito();
+        for (let i = 0; i < 10; i++) click('agregar-alto');
+        expect(screen.getByTestId('item-3')).toHaveTextContent('x10');
+        click('agregar-alto');
+        click('mas-alto');
+        expect(screen.getByTestId('item-3')).toHaveTextContent('x10');
+        expect(screen.getAllByText(/Máximo 10 unidades por producto/).length).toBeGreaterThan(0);
     });
 
     it('persiste el carrito en localStorage y lo recupera al recargar', () => {

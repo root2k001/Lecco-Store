@@ -168,26 +168,26 @@ describe('Campañas', { skip: !urlSegura && 'define TEST_DATABASE_URL (PostgreSQ
 
   describe('Atribución de ventas (UTM)', () => {
     it('un pedido con utm de una campaña existente guarda origenCampana', async () => {
-      const res = await pedir('POST', '/api/pedidos', { body: { items: [{ productoId: ids.verano1, cantidad: 2 }], origenCampana: 'Verano-2027' } });
+      const res = await pedir('POST', '/api/pedidos', { body: { items: [{ productoId: ids.verano1, cantidad: 2 }], origenCampana: 'Verano-2027', direccion: 'Av. Test 123', ciudad: 'Lima', telefono: '999000111' } });
       assert.equal(res.status, 201);
       assert.equal(res.data.pedido.origenCampana, 'verano-2027');
       ids.pedidoVerano = res.data.pedido.id;
     });
 
     it('un utm inexistente o con formato inválido se ignora sin romper la compra', async () => {
-      const inexistente = await pedir('POST', '/api/pedidos', { body: { items: [{ productoId: ids.otro, cantidad: 1 }], origenCampana: 'no-existe' } });
+      const inexistente = await pedir('POST', '/api/pedidos', { body: { items: [{ productoId: ids.otro, cantidad: 1 }], origenCampana: 'no-existe', direccion: 'Av. Test 123', ciudad: 'Lima', telefono: '999000111' } });
       assert.equal(inexistente.status, 201);
       assert.equal(inexistente.data.pedido.origenCampana, null);
 
-      const invalido = await pedir('POST', '/api/pedidos', { body: { items: [{ productoId: ids.otro, cantidad: 1 }], origenCampana: '<script>' } });
+      const invalido = await pedir('POST', '/api/pedidos', { body: { items: [{ productoId: ids.otro, cantidad: 1 }], origenCampana: '<script>', direccion: 'Av. Test 123', ciudad: 'Lima', telefono: '999000111' } });
       assert.equal(invalido.status, 201);
       assert.equal(invalido.data.pedido.origenCampana, null);
     });
 
     it('las métricas muestran las ventas confirmadas por campaña (sin pendientes ni cancelados)', async () => {
-      const confirmado = await pedir('POST', '/api/pedidos', { body: { items: [{ productoId: ids.verano2, cantidad: 1 }], origenCampana: 'verano-2027' } });
+      const confirmado = await pedir('POST', '/api/pedidos', { body: { items: [{ productoId: ids.verano2, cantidad: 1 }], origenCampana: 'verano-2027', direccion: 'Av. Test 123', ciudad: 'Lima', telefono: '999000111' } });
       await pedir('PUT', `/api/pedidos/admin/estado/${confirmado.data.pedido.id}`, { cookie: cookieAdmin, body: { estado: 'procesando' } });
-      const cancelado = await pedir('POST', '/api/pedidos', { body: { items: [{ productoId: ids.verano2, cantidad: 3 }], origenCampana: 'verano-2027' } });
+      const cancelado = await pedir('POST', '/api/pedidos', { body: { items: [{ productoId: ids.verano2, cantidad: 3 }], origenCampana: 'verano-2027', direccion: 'Av. Test 123', ciudad: 'Lima', telefono: '999000111' } });
       await pedir('PUT', `/api/pedidos/admin/estado/${cancelado.data.pedido.id}`, { cookie: cookieAdmin, body: { estado: 'cancelado' } });
 
       const { data } = await pedir('GET', '/api/stats', { cookie: cookieAdmin });

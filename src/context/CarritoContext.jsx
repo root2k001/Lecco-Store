@@ -3,6 +3,13 @@
 import { useContext, createContext, useMemo, useCallback } from 'react'
 import { useToast } from './ToastContext'
 import { useEstadoPersistente } from '../lib/useEstadoPersistente.js'
+import {
+    MAX_UNIDADES_PEDIDO,
+    MAX_UNIDADES_PRODUCTO,
+    MENSAJE_MAX_PEDIDO,
+    MENSAJE_MAX_PRODUCTO,
+    unidadesEnCarrito
+} from '../lib/limitesPedido.js'
 
 export const CarritoContext = createContext()
 
@@ -29,6 +36,14 @@ export function CarritoProvider({ children }) {
             addToast('No hay más stock disponible', 'error');
             return
         }
+        if (cantidadActual >= MAX_UNIDADES_PRODUCTO) {
+            addToast(MENSAJE_MAX_PRODUCTO, 'error');
+            return
+        }
+        if (unidadesEnCarrito(carrito) >= MAX_UNIDADES_PEDIDO) {
+            addToast(MENSAJE_MAX_PEDIDO, 'error');
+            return
+        }
 
         //funcion que setea el nuevo estado del carrito (vuelve a validar el stock por seguridad)
         setCarrito(prev => {
@@ -38,12 +53,19 @@ export function CarritoProvider({ children }) {
             const maxStock = producto.stock !== undefined ? producto.stock : (producto.quantity !== undefined ? producto.quantity : Infinity)
 
             if (existenteProducto) {
-                if (existenteProducto.quantity >= maxStock) {
+                if (existenteProducto.quantity >= maxStock || existenteProducto.quantity >= MAX_UNIDADES_PRODUCTO) {
+                    return prev
+                }
+                if (unidadesEnCarrito(prev) >= MAX_UNIDADES_PEDIDO) {
                     return prev
                 }
                 return prev.map(p =>
                     p.id === producto.id ? { ...p, quantity: p.quantity + 1 } : p
                 )
+            }
+
+            if (unidadesEnCarrito(prev) >= MAX_UNIDADES_PEDIDO) {
+                return prev
             }
 
             if (maxStock <= 0) {
@@ -62,11 +84,29 @@ export function CarritoProvider({ children }) {
     }, [addToast, setCarrito])
 
     const incrementarCantidad = useCallback((id) => {
+        const item = carrito.find(p => p.id === id)
+        if (!item) return
+        const maxStock = item.stock !== undefined ? item.stock : Infinity
+        if (item.quantity >= maxStock) {
+            addToast('No hay más stock disponible', 'error')
+            return
+        }
+        if (item.quantity >= MAX_UNIDADES_PRODUCTO) {
+            addToast(MENSAJE_MAX_PRODUCTO, 'error')
+            return
+        }
+        if (unidadesEnCarrito(carrito) >= MAX_UNIDADES_PEDIDO) {
+            addToast(MENSAJE_MAX_PEDIDO, 'error')
+            return
+        }
         setCarrito(prev =>
             prev.map(p => {
                 if (p.id === id) {
-                    const maxStock = p.stock !== undefined ? p.stock : Infinity
-                    if (p.quantity >= maxStock) {
+                    const stock = p.stock !== undefined ? p.stock : Infinity
+                    if (p.quantity >= stock || p.quantity >= MAX_UNIDADES_PRODUCTO) {
+                        return p
+                    }
+                    if (unidadesEnCarrito(prev) >= MAX_UNIDADES_PEDIDO) {
                         return p
                     }
                     return { ...p, quantity: p.quantity + 1 }
@@ -74,7 +114,7 @@ export function CarritoProvider({ children }) {
                 return p
             })
         )
-    }, [setCarrito])
+    }, [carrito, addToast, setCarrito])
 
     const decrementarCantidad = useCallback((id) => {
         setCarrito(prev =>

@@ -9,6 +9,7 @@
  *   FRONTEND_URL               El primer origen se usa para las back_urls de retorno
  */
 import crypto from 'crypto';
+import { normalizarTelefonoPeru } from '../utils/telefonoPeru.js';
 
 const API_MP = 'https://api.mercadopago.com';
 const MONEDA = 'PEN';
@@ -37,7 +38,8 @@ export const construirPagador = (pedido, comprador) => {
   }
   if (comprador?.email) payer.email = comprador.email;
 
-  const telefono = String(pedido.telefono || '').replace(/\D/g, '').replace(/^51(?=9\d{8}$)/, '');
+  // area_code ya es 51: el número va en formato nacional, sin repetir el prefijo
+  const telefono = normalizarTelefonoPeru(pedido.telefono);
   if (telefono) payer.phone = { area_code: '51', number: telefono };
 
   if (pedido.direccion || pedido.codigoPostal) {
